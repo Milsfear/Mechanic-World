@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[node name="Main" type="Node3D"]
+
+[node name="Startup" type="CanvasLayer" parent="."]
+
+[node name="Background" type="ColorRect" parent="Startup"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.055, 0.105, 0.13, 1)
+
+[node name="Title" type="Label" parent="Startup/Background"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_colors/font_color = Color(1, 0.76, 0.27, 1)
+theme_override_font_sizes/font_size = 48
+text = "MECHANIC WORLD"
+horizontal_alignment = 1
+vertical_alignment = 1
