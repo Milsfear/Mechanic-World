@@ -7,3 +7,14 @@ exports/
 *.tmp
 Thumbs.db
 .DS_Store
+
+# Godot saves and local credentials
+*.mws
+*.mws.*
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+export_credentials.cfg
