@@ -246,7 +246,7 @@ func is_rock(index):
 
 
 func is_renewable(index):
-	return index>=0 and index<placements.size() and (index<fiber_start or index>=home_tree_start)
+	return index>=0 and index<placements.size() and not is_rock(index) and (index<fiber_start or index>=home_tree_start)
 
 
 func schedule_regrowth(index):
@@ -294,11 +294,11 @@ func _physics_process(delta):
 		regrowth[index] = maxf(0,regrowth[index]-step)
 		if regrowth[index]==0 and free_for_regrowth(index):
 			regrowth.erase(index)
-			spawn_deposit(index)
+			spawn_deposit(index,0,true)
 			deposit_restored.emit()
 
 
-func spawn_deposit(index: int, remaining := 0) -> void:
+func spawn_deposit(index: int, remaining := 0, growing := false) -> void:
 	var item := Deposit.new()
 	item.position = placements[index].at
 	item.set_meta("index",index)
@@ -313,6 +313,9 @@ func spawn_deposit(index: int, remaining := 0) -> void:
 		item.amount = 5 if item.kind == &"wood" else 8
 	if remaining:
 		item.amount = remaining
+	if growing:
+		item.scale = Vector3.ONE*0.15
+		item.create_tween().tween_property(item,"scale",Vector3.ONE,60.0).set_trans(Tween.TRANS_SINE)
 
 
 # All grass blades share one mesh and have no collision.

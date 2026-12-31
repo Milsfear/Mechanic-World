@@ -20,10 +20,83 @@ func clear_background(control):
 	control.add_theme_color_override("font_hover_color",GOLD)
 
 
+func add_art(parent,key):
+	var icon := TextureRect.new()
+	icon.texture = Art.art(key)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size = Vector2(36,36)
+	icon.position = Vector2(-40,(parent.size.y-36)/2)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(icon)
+
+
+func refresh_stock():
+	var host = $"../Transport"
+	var totals = {}
+	for stock in [host.inv.counts,host.chest,host.pack,host.kit.cargo]:
+		for key in stock:
+			if key!=&"credits" and stock[key]>0:
+				totals[key] = totals.get(key,0)+stock[key]
+	if host.grid.spools>0:
+		totals[&"spool"] = host.grid.spools
+	if totals==stock_values and stock_rows.get_child_count()>0:
+		return
+	stock_values = totals
+	for child in stock_rows.get_children():
+		stock_rows.remove_child(child)
+		child.queue_free()
+	var keys = totals.keys()
+	keys.sort_custom(func(a,b): return stock_title(a)<stock_title(b))
+	for key in keys:
+		var row := HBoxContainer.new()
+		stock_rows.add_child(row)
+		row.add_child(host.resource_icon(key))
+		var title := Label.new()
+		title.text = stock_title(key)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var count := Label.new()
+		count.text = number(totals[key])
+		count.modulate = GOLD
+		row.add_child(count)
+	if keys.is_empty():
+		var empty := Label.new()
+		empty.text = "Пока нет ресурсов"
+		stock_rows.add_child(empty)
+	stock_scroll.custom_minimum_size = Vector2(350,mini(390,maxi(46,keys.size()*44)))
+	stock_panel.reset_size()
+
+
+func stock_title(key):
+	if key==&"spool":
+		return "Провод"
+	return NAMES.get(key,Products.ITEMS.get(key,$"../Transport".inv.LABELS.get(key,String(key))))
+
+
+func _input(event):
+	if not stock_panel.visible:
+		return
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		stock_panel.hide()
+		get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		if not stock_panel.get_global_rect().has_point(event.position) and not stock_button.get_global_rect().has_point(event.position):
+			stock_panel.hide()
+
+
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_I:
 		show_hints = not show_hints
 		hints.visible = show_hints and not build_status.visible and not $"../Demolition".details.visible
+const Art = preload("res://game/ui/menu_art.gd")
+const Products = preload("res://game/production/processor.gd")
+var stock_button: Button
+var stock_panel := PanelContainer.new()
+var stock_scroll := ScrollContainer.new()
+var stock_rows := VBoxContainer.new()
+var stock_values := {}
+var cart_info: Label
 var load_info: Label
 var prompt: Label
 var toast: Label
@@ -54,26 +127,51 @@ func _ready() -> void:
 	gear.add_child(Icon.new("settings",Vector2(24,24)))
 	clear_background(gear)
 	gear.pressed.connect(func(): $"../Transport".settings())
-	grid_status = badge(Vector2(-615,22),Vector2(336,44),17,Control.PRESET_TOP_RIGHT)
-	clear_background(grid_status)
-	grid_status.add_child(Icon.new("grid",Vector2(-12,21)))
 	locator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(locator)
 	locator.draw.connect(draw_locator)
-	var x := 50
-	for kind in [&"wood",&"stone"]:
-		counters[kind] = badge(Vector2(x,22),Vector2(156,44),18)
-		clear_background(counters[kind])
-		counters[kind].add_child(Icon.new(kind,Vector2(-8,21)))
-		counters[kind].text = "%s    0" % NAMES[kind]
-		counters[kind].modulate = GOLD if kind == &"wood" else Color("c2eaff")
-		x += 164
-	counters[&"credits"] = badge(Vector2(400,22),Vector2(126,44),20)
+	stock_button = Button.new()
+	add_child(stock_button)
+	stock_button.position = Vector2(16,18)
+	stock_button.size = Vector2(204,48)
+	stock_button.text = "Все ресурсы ▾"
+	stock_button.add_theme_font_size_override("font_size",18)
+	stock_button.add_theme_constant_override("icon_max_width",36)
+	stock_button.icon = Art.art(&"all_stock")
+	stock_button.focus_mode = Control.FOCUS_NONE
+	clear_background(stock_button)
+	stock_button.pressed.connect(func():
+		stock_panel.visible = not stock_panel.visible
+		if stock_panel.visible:
+			refresh_stock()
+			stock_scroll.scroll_vertical = 0)
+	add_child(stock_panel)
+	stock_panel.position = Vector2(16,72)
+	stock_panel.add_theme_stylebox_override("panel",WorkshopStyle.window(14))
+	stock_panel.add_child(stock_scroll)
+	stock_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	stock_scroll.add_child(stock_rows)
+	stock_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stock_panel.hide()
+	counters[&"credits"] = badge(Vector2(268,22),Vector2(142,44),20)
 	clear_background(counters.credits)
+	counters.credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	counters.credits.modulate = WorkshopStyle.MONEY
 	counters.credits.text = "0 $"
-	load_info = badge(Vector2(22,-51),Vector2(312,34),15,Control.PRESET_BOTTOM_LEFT)
+	add_art(counters.credits,&"moneybag")
+	grid_status = badge(Vector2(468,22),Vector2(460,44),16)
+	grid_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	clear_background(grid_status)
+	add_art(grid_status,&"bolt_ring")
+	load_info = badge(Vector2(58,-51),Vector2(240,34),16,Control.PRESET_BOTTOM_LEFT)
+	load_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	clear_background(load_info)
+	add_art(load_info,&"bag")
+	cart_info = badge(Vector2(342,-51),Vector2(260,34),16,Control.PRESET_BOTTOM_LEFT)
+	cart_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	clear_background(cart_info)
+	add_art(cart_info,&"cart")
+	cart_info.hide()
 	prompt = badge(Vector2(-186,-118),Vector2(372,46),18,Control.PRESET_CENTER_BOTTOM)
 	prompt.modulate = GOLD
 	prompt.hide()
@@ -120,9 +218,17 @@ func pickup(kind: StringName, total: float, delta: float) -> void:
 	if delta > 0 and not get_tree().paused:
 		var label := badge(Vector2.ZERO,Vector2(240,42),23)
 		clear_background(label)
-		label.text = "+%s  %s" % [number(delta),NAMES[kind]]
-		label.modulate = GOLD if kind==&"wood" else Color("c2eaff")
+		label.text = "+%s  %s" % [number(delta),"$" if kind==&"credits" else NAMES[kind]]
+		label.modulate = Color("78ed85") if kind==&"credits" else (GOLD if kind==&"wood" else Color("c2eaff"))
 		floats.append([label,0.0,28*floats.size()])
+
+
+func production_float(site,item,amount):
+	var label := badge(Vector2.ZERO,Vector2(240,42),18)
+	clear_background(label)
+	label.text = "+%d %s" % [amount,NAMES.get(item,preload("res://game/production/processor.gd").ITEMS.get(item,item))]
+	label.modulate = Color("bdedff")
+	floats.append([label,0.0,0,site.global_position+Vector3.UP*4])
 
 
 func notify_player(message: String) -> void:
@@ -138,19 +244,28 @@ func notify_player(message: String) -> void:
 
 func _process(_delta: float) -> void:
 	var free = not ($"../Demolition".details.visible or build_status.visible or menu.visible or $"../Transport".shade.visible or $"../Demolition".shade.visible)
+	var allow_stock = free
 	free = free and not prompt.visible
 	hints.visible = free and show_hints
 	reminder.visible = free and not show_hints
 	var camera := get_viewport().get_camera_3d()
 	var focus: Vector3 = $"../Player".global_position + Vector3.UP
 	var logistics = $"../Transport"
-	load_info.text = "Волокна  %s     •     [H]  %s / %d кг" % [number(logistics.inv.counts.fiber),number(logistics.burden()),logistics.carry_limit()]
+	load_info.text = "Рюкзак   %s / %d кг" % [number(logistics.burden()),logistics.carry_limit()]
+	cart_info.visible = logistics.kit.pushing
+	if cart_info.visible:
+		cart_info.text = "%s   %s / %d кг" % ["Тележка" if logistics.kit.metal else "Тачка",number(logistics.kit.mass()),logistics.kit.capacity()]
+	if stock_panel.visible:
+		if allow_stock:
+			refresh_stock()
+		else:
+			stock_panel.hide()
 	prompt.visible = not $"../Demolition".details.visible and not $"../Demolition".shade.visible and not menu.visible and not build_status.visible and not logistics.kit.pushing and ($"../Player".at_shop or $"../Player".at_home or $"../Player".assisting or is_instance_valid($"../Player".target)) and camera.is_position_in_frustum(focus)
 	for entry in floats.duplicate():
 		entry[1] += _delta
 		var t: float = entry[1]
 		entry[0].visible = camera.is_position_in_frustum(focus)
-		entry[0].position = camera.unproject_position(focus) - Vector2(120,72+54*t+entry[2])
+		entry[0].position = camera.unproject_position(entry[3] if entry.size()>3 else focus) - Vector2(120,72+54*t+entry[2])
 		entry[0].modulate.a = clampf((1.5-t)*2,0,1)
 		if t >= 1.5:
 			entry[0].queue_free()
@@ -200,9 +315,9 @@ func update_unlocks(_catalog: Array, level: int) -> void:
 
 func show_grid(used: int, capacity: int, stopped: int) -> void:
 	grid_status.show()
-	grid_status.text = "Сеть   %d / %d кВт" % [used,capacity]
+	grid_status.text = "Выработка %d кВт   •   Расход %d кВт" % [capacity,used]
 	if stopped:
-		grid_status.text += "   •   Простой  %d" % stopped
+		grid_status.text += "   •   Простой %d" % stopped
 	grid_status.modulate = GOLD if stopped else Color("98ffbf")
 	grid_status.mouse_filter = Control.MOUSE_FILTER_STOP
-	grid_status.tooltip_text = "Потребление / генерация всех сетей. Пропускная способность указана на опорах. F переключает станцию."
+	grid_status.tooltip_text = "Генерация / потребление всех сетей. Пропускная способность указана на опорах. F переключает станцию."

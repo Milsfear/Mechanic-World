@@ -2,7 +2,11 @@ extends Node3D
 
 const S = preload("res://game/world/shapes.gd")
 const F = preload("res://game/production/fleet.gd")
-const HOME = Vector3(173,2,8)
+const OLD_HOME = Vector3(173,2,8)
+const SHORE_HOME = Vector3(175.5,2,8)
+const EXIT_END = 11.4
+var HOME := SHORE_HOME
+var door := Node3D.new()
 const BERTH = Vector3(196,0.2,0)
 const GOLD = Color("ffac2d")
 const DARK = Color("243d53")
@@ -39,6 +43,11 @@ func setup(t):
 		for z in [-1.22,1.22]:
 			S.box(body,Vector3(x,1.3,z),Vector3(0.15,2.56,0.15),DARK)
 	S.box(body,Vector3(1.48,1.1,1.26),Vector3(1.12,2.1,0.1),DARK)
+	body.add_child(door)
+	door.position = Vector3(2.04,0,1.34)
+	S.box(door,Vector3(-0.56,1.1,0),Vector3(1.12,2.1,0.08),Color("39647a"))
+	S.box(door,Vector3(-0.56,1.64,0.05),Vector3(0.78,0.64,0.04),Color("85d4d7"))
+	S.box(door,Vector3(-0.94,1,0.09),Vector3(0.16,0.07,0.1),GOLD)
 	S.box(body,Vector3(-1,1.58,1.26),Vector3(2.15,1.16,0.09),DARK)
 	S.box(body,Vector3(-1,1.56,1.32),Vector3(1.86,0.89,0.07),Color("4fcbbd"))
 	S.box(body,Vector3(-1,0.83,1.5),Vector3(2,0.12,0.6),Color("866143"))
@@ -61,7 +70,7 @@ func setup(t):
 	S.box(crane,Vector3(0,4.5,0),Vector3(0.55,9,0.55),GOLD)
 	for i in 6:
 		S.box(crane,Vector3(0,1+i,0),Vector3(0.6,0.26,0.6),DARK)
-	arm = S.box(crane,Vector3(0,9,0),Vector3(17,0.44,0.66),GOLD)
+	arm = S.box(crane,Vector3(0,9,0),Vector3(14,0.44,0.66),GOLD)
 	hook = S.box(crane,Vector3.ZERO,Vector3(0.09,1,0.09),DARK)
 	add_child(crate)
 	S.box(crate,Vector3(0,0.64,0),Vector3(3.2,1.3,2.45),Color("e86737"))
@@ -84,7 +93,7 @@ func setup(t):
 	add_child(received)
 	received.position = pallet
 	received.hide()
-	player.position = Vector3(169,2.15,8)
+	player.position = HOME+Vector3(1.48,0.05,1.1)
 	pivot.top_level = true
 	pivot.position = Vector3(187,3,2)
 	pivot.rotation.y = 0
@@ -106,8 +115,15 @@ func lift(load_node,from:Vector3,to:Vector3,t:float,h:float):
 	var point = from.lerp(to,smoothstep(0.22,0.78,t))
 	point.y = lerpf(point.y,7.5,smoothstep(0.0,0.22,t)*(1-smoothstep(0.78,1,t)))
 	load_node.position = point
-	var offset: Vector3 = crane.position.direction_to(Vector3(point.x,2,point.z))
-	arm.position = Vector3.UP*9+offset*6.5
+	var radius = Vector2(from.x-crane.position.x,from.z-crane.position.z)
+	var target = Vector2(to.x-crane.position.x,to.z-crane.position.z)
+	var phase = smoothstep(0.22,0.78,t)
+	var angle = lerp_angle(radius.angle(),target.angle(),phase)
+	var offset = Vector3(cos(angle),0,sin(angle))
+	var horizontal = crane.position+offset*lerpf(radius.length(),target.length(),phase)
+	load_node.position = Vector3(horizontal.x,point.y,horizontal.z)
+	point = load_node.position
+	arm.position = Vector3.UP*9+offset*7
 	arm.rotation.y = atan2(-offset.z,offset.x)
 	hook.visible = t>0 and t<1
 	hook.scale.y = maxf(0.01,11-point.y-h)
@@ -121,8 +137,35 @@ func sail(t):
 	ship.scale = Vector3.ONE*maxf(0.01,1-smoothstep(0.8,1,t))
 
 
+func position_arrival(delta, previous):
+	var mechanic = player.get_node("Mechanic")
+	mechanic.visible = opening>=10
+	if opening<EXIT_END or previous<EXIT_END:
+		var step = smoothstep(10.2,11.25,opening)
+		player.position = HOME+Vector3(1.48,0.05,lerpf(1.1,2.38,step))
+		player.velocity = Vector3.ZERO
+		mechanic.rotation.y = PI
+		mechanic.walk(Vector3.BACK if step>0 and step<1 else Vector3.ZERO,delta)
+	door.rotation.y = 1.65*(smoothstep(10,10.25,opening)-smoothstep(11.1,EXIT_END,opening))
+	if opening>=10:
+		var release = smoothstep(EXIT_END,EXIT_END+2.2,opening)
+		var heading = crane.position.direction_to(Vector3(HOME.x,2,HOME.z))
+		arm.rotation.y = atan2(-heading.z,heading.x)*(1.0-release)
+		arm.position = Vector3.UP*9+Vector3.RIGHT.rotated(Vector3.UP,arm.rotation.y)*7
+	elif opening<4:
+		arm.rotation.y = 0
+		arm.position = Vector3.UP*9+Vector3.RIGHT*7
+
+
 func intro(delta):
+	var previous = opening
 	opening = minf(26,opening+delta)
+	position_arrival(delta,previous)
+	if shot and opening<EXIT_END:
+		var focus = smoothstep(7.5,10,opening)
+		pivot.position = Vector3(187,3,2).lerp(HOME+Vector3(1,1,1),focus)
+		pivot.distance = lerpf(62,18,focus)
+		pivot.arm.rotation_degrees.x = lerpf(-39,-26,focus)
 	if opening<4:
 		ship.scale = Vector3.ONE
 		ship.show()
@@ -140,7 +183,7 @@ func intro(delta):
 		home.position = HOME
 		hook.hide()
 		sail((opening-10)/16)
-		if shot:
+		if shot and opening>=EXIT_END:
 			reset_view()
 			manager.hud.notify_player("Дом [E]   •   Заберите динамо и инструменты")
 	if shot and (not pivot.top_level or pivot.panning or pivot.rotating):

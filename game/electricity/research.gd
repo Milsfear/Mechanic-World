@@ -31,7 +31,7 @@ var last_second = -1
 
 func known(kind):
 	if kind==K.DYNAMO:
-		return t!=null and t.kit.owned and not t.kit.dynamo.visible and not t.sites().any(func(s): return s.type_id==K.DYNAMO)
+		return t!=null and t.kit.owned and not t.sites().any(func(s): return s.type_id==K.DYNAMO)
 	for i in BRANCHES.size():
 		for j in BRANCHES[i].size():
 			if kind in BRANCHES[i][j]:
@@ -82,7 +82,7 @@ func start(i,j):
 func progress_text():
 	var home = t.by_home()
 	var seconds = ceili(remaining/(2.0 if home else 1.0))
-	return "%s   •   %d с%s" % [NAMES[active][ranks[active]],seconds,"   •   Дома ×2" if home else ""]
+	return "%s   •   %d с%s" % [NAMES[active][ranks[active]],seconds,"   •   У дома навык изучается вдвое быстрее" if home else ""]
 
 
 var last_balance = -1
@@ -163,7 +163,7 @@ func industry_menu(parent=Callable()):
 	if active>=0:
 		t.note("Изучается   •   "+NAMES[active][ranks[active]],18)
 	else:
-		t.note("%d с на навык   •   У дома ×2" % (210-t.home_rank*30),15)
+		t.note("%d с на навык   •   У дома учёба вдвое быстрее" % (210-t.home_rank*30),15)
 	for i in 3:
 		var option = t.button(["Энергия","Переработка","Производство"][i],branch.bind(i))
 		Art.attach(option,[&"energy",&"process",&"actuator"][i],48)

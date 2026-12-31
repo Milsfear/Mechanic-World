@@ -302,6 +302,7 @@ func finish() -> void:
 		base_seconds = processor.seconds
 		base_capacity = processor.capacity
 		processor.produced.connect(get_parent().record_product)
+		processor.produced.connect(func(item): get_parent().hud.production_float(self,item,processor.batch))
 	if kw != 0 or type_id == Kind.POLE:
 		add_terminal()
 

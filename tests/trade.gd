@@ -20,10 +20,13 @@ func run():
 	t.workbench()
 	await photo("home_picker")
 	var wood_line = t.column.get_child(-2)
-	var selector = wood_line.get_children().filter(func(node): return node is SpinBox)[0]
+	var selector = wood_line.get_children().filter(func(node): return node is LineEdit)[0]
+	for index in [-3,-2]:
+		var action = wood_line.get_child(index)
+		check(action.icon!=null and action.text.is_empty() and not action.tooltip_text.is_empty(),"Icon and tooltip")
 	wood_line.get_child(-3).pressed.emit()
-	check(selector.value==10 and wood_line.get_child(-2).disabled,"Full amount limited by hand capacity")
-	selector.value = 5
+	check(selector.text=="10" and wood_line.get_child(-2).disabled,"Full amount limited by hand capacity")
+	selector.text_changed.emit("5")
 	wood_line.get_child(-2).pressed.emit()
 	check(t.inv.carried.wood==5 and t.stored_units(&"wood")==5,"Take five logs")
 	wood_line = t.column.get_child(-2)

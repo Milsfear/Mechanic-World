@@ -359,7 +359,7 @@ func restore(data: Dictionary) -> bool:
 			return false
 		live[index] = true
 	for index in pending:
-		if not index is int or index<0 or index>=island.placements.size() or not island.is_renewable(index) or live.has(index):
+		if not index is int or index<0 or index>=island.placements.size() or (not island.is_renewable(index) and not island.is_rock(index)) or live.has(index):
 			return false
 		var delay = pending[index]
 		if not (delay is float or delay is int) or not is_finite(delay) or delay<0 or delay>island.REGROW_SECONDS:

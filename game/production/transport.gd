@@ -101,7 +101,11 @@ func _ready():
 	column.add_theme_constant_override("separation",8)
 	scroll.add_child(column)
 	var back := Button.new()
-	stack.add_child(back)
+	var footer := HBoxContainer.new()
+	stack.add_child(footer)
+	for action in [previous,back]:
+		footer.add_child(action)
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.text = "Закрыть   [Esc]"
 	hud.style_button(back)
 	back.custom_minimum_size.y = 42
@@ -110,19 +114,42 @@ func _ready():
 	escape.keycode = KEY_ESCAPE
 	back.shortcut.events = [escape]
 	back.pressed.connect(cancel)
-	stack.add_child(previous)
-	previous.text = "Назад"
+	previous.text = "Назад   [Backspace]"
 	hud.style_button(previous)
 	previous.custom_minimum_size.y = 42
 	previous.pressed.connect(func():
 		if go_back.is_valid():
-			go_back.call())
+			confirm_order_exit(go_back))
 	previous.hide()
 	shade.hide()
 
 
+func confirm_order_exit(destination: Callable):
+	if not column.get_child_count() or not column.get_child(0).has_meta("cart_title") or trade.basket.is_empty():
+		destination.call()
+		return
+	var prompt := ConfirmationDialog.new()
+	prompt.title = "Оформить заказ?"
+	prompt.dialog_text = "Заказать выбранные товары перед выходом?\n"+trade.summary(trade.basket)
+	prompt.ok_button_text = "Заказать"
+	prompt.cancel_button_text = "Остаться"
+	prompt.add_button("Выйти без заказа",true,"discard")
+	prompt.custom_action.connect(func(_id):
+		trade.basket.clear()
+		prompt.queue_free()
+		destination.call())
+	prompt.confirmed.connect(func():
+		prompt.queue_free()
+		trade.checkout()
+		if not trade.basket.is_empty():
+			hud.notify_player("Проверьте баланс и место доставки"))
+	prompt.canceled.connect(prompt.queue_free)
+	add_child(prompt)
+	prompt.popup_centered(Vector2i(500,200))
+
+
 func cancel():
-	close()
+	confirm_order_exit(close)
 	if builder.linking and builder.source and builder.selected_item.is_empty():
 		builder.source = null
 
@@ -164,7 +191,7 @@ func header_card(shop_view):
 	card.stall = shop_view
 	card.caption = "Торговая лавка" if shop_view else "Дом механика"
 	card.sub = "Приморский рынок" if shop_view else "Уровень %d" % home_rank
-	card.balance = "%d $" % inv.counts.credits
+	card.balance = "%d $" % inv.counts.credits if shop_view else ""
 	column.add_child(card)
 	column.move_child(card,0)
 	column.get_child(1).hide()
@@ -271,7 +298,7 @@ func quit_page():
 	note("Несохранённые изменения будут потеряны.")
 	button("Сохранить и выйти",save_exit)
 	button("Выйти без сохранения",get_tree().quit)
-	button("Назад",settings)
+	return_button(settings)
 
 
 func save_exit():
@@ -530,7 +557,10 @@ func _unhandled_input(event):
 	if dialog.shade.visible or $"../SaveGame".confirmation.visible:
 		return
 	if shade.visible:
-		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_BACKSPACE and previous.visible and not get_viewport().gui_get_focus_owner() is LineEdit:
+			previous.pressed.emit()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 			cancel()
 			get_viewport().set_input_as_handled()
 		return
@@ -574,6 +604,15 @@ func _physics_process(delta):
 			player.get_node("Mechanic").backpack.show()
 			hud.notify_player("Рюкзак готов   •   Теперь можно нести %d кг" % carry_limit())
 			hud.sound.cue(&"upgrade")
+	if shade.visible and column.get_child_count()>0 and column.get_child(0).has_meta("workbench_view"):
+		for row in column.get_children():
+			if row.has_meta("craft_timer"):
+				var cart_job = row.get_meta("craft_timer")=="cart"
+				var left = kit.making if cart_job else sewing
+				if left<=0:
+					craft_menu()
+					break
+				row.text = "%s   •   %d с" % ["Тачка" if cart_job else "Пошив",ceili(left)]
 	if mode!="" and (hud.menu.visible or shade.visible):
 		stop_mode()
 	if mode!="":
@@ -881,7 +920,7 @@ func snapshot(nodes):
 		lines.append({"kind":r.kind,"from":nodes.find(r.a),
 			"to":nodes.find(r.b),"item":r.item,"back":r.back,"load":r.load,"offload":r.offload,"returning":r.returning,"distance":r.distance,"points":r.points})
 	return {"research":energy.snapshot(),"industry_v2":true,"industry":energy.industry,"energy":energy.level,"hydro":energy.hydro,"trade":trade.snapshot(),"forge":forge.snapshot(),"kit":kit.snapshot(),"tools":player.tools,"tool_levels":player.tool_levels.duplicate(),"sack":sack,"backpack":backpack,"sewing":sewing,"chest":chest.duplicate(),
-		"carried":inv.carried.duplicate(),"gathered":inv.gathered.duplicate(),"opening":harbor.opening,"upgrade":harbor.upgrade,"home":home_rank,"pack":pack.duplicate(),"supplies":supplies.duplicate(),"fleet":fleet.duplicate(),"islands":islands.size(),"order":order.duplicate(true),"routes":lines}
+		"carried":inv.carried.duplicate(),"gathered":inv.gathered.duplicate(),"shore_home":harbor.HOME==harbor.SHORE_HOME,"opening":harbor.opening,"upgrade":harbor.upgrade,"home":home_rank,"pack":pack.duplicate(),"supplies":supplies.duplicate(),"fleet":fleet.duplicate(),"islands":islands.size(),"order":order.duplicate(true),"routes":lines}
 
 
 func restore(data,nodes):
@@ -914,6 +953,7 @@ func restore(data,nodes):
 	order = data.get("order",{}).duplicate(true)
 	merchant.hide()
 	harbor.crate.hide()
+	harbor.HOME = harbor.SHORE_HOME if data.get("shore_home",false) else harbor.OLD_HOME
 	harbor.opening = data.get("opening",26.0)
 	harbor.shot = false
 	harbor.intro(0)
@@ -1108,7 +1148,7 @@ func improve_home():
 
 func by_home() -> bool:
 	var gap = (player.position-harbor.HOME).abs()
-	return harbor.opening>=10 and gap.y<2.8 and Vector2(maxf(0,gap.x-2.65),maxf(0,gap.z-1.5)).length()<=1.0
+	return harbor.opening>=harbor.EXIT_END and gap.y<2.8 and Vector2(maxf(0,gap.x-2.65),maxf(0,gap.z-1.5)).length()<=1.0
 
 
 func workbench():
@@ -1127,7 +1167,18 @@ func workbench():
 		MenuArt.attach(button(forge.title(),forge.menu),&"kiln" if forge.built.kiln else &"furnace")
 	if home_rank<3:
 		var price = home_price()
-		MenuArt.attach(button("Улучшить дом   •   %d дерева + %d камня + %d $" % [price.wood,price.stone,price.credits],improve_home,harbor.upgrade>0 or not inv.can_pay(price)),&"home",40)
+		var upgrade = button("Level Up",improve_home,harbor.upgrade>0 or not inv.can_pay(price))
+		var card = column.get_child(0)
+		upgrade.reparent(card,false)
+		upgrade.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		upgrade.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		upgrade.offset_left = -175
+		upgrade.offset_right = -17
+		upgrade.offset_top = -24
+		upgrade.offset_bottom = 24
+		upgrade.mouse_filter = Control.MOUSE_FILTER_STOP
+		upgrade.tooltip_text = "Улучшить дом   •   %d дерева + %d камня + %d $" % [price.wood,price.stone,price.credits]
+		MenuArt.attach(upgrade,&"level_home",36)
 	MenuArt.attach(button("Комплектующие",component_stock.bind(workbench)),&"fasteners",32)
 	if not kit.owned or not player.tools:
 		button("Осмотреть заброшенный сундук",take_tools)
@@ -1188,42 +1239,60 @@ func chest_row(key):
 	line.add_child(title)
 	var nearby = kit.near_cart()
 	var limit = maxi(fits_units(key,false),fits_units(key,true) if nearby else 0)
-	var picker := SpinBox.new()
-	picker.min_value = 1 if limit>0 else 0
-	picker.max_value = limit
-	picker.value = clampi(quantities.get(key,1),int(picker.min_value),limit)
-	picker.custom_minimum_size.x = 80
+	var picker := LineEdit.new()
+	picker.custom_minimum_size.x = 68
 	picker.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	picker.get_line_edit().add_theme_stylebox_override("normal",WorkshopArt.surface("10252b","2a4650",10))
-	var minus = button("−",func(): picker.value -= 1)
+	picker.select_all_on_focus = true
+	picker.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	picker.add_theme_stylebox_override("normal",WorkshopArt.surface("10252b","2a4650",10))
+	var minus = button("−",func(): picker.text_changed.emit(str(quantities[key]-1)))
 	minus.reparent(line)
 	minus.custom_minimum_size.x = 34
 	line.add_child(picker)
-	var plus = button("+",func(): picker.value += 1)
+	var plus = button("+",func(): picker.text_changed.emit(str(quantities[key]+1)))
 	plus.reparent(line)
 	plus.custom_minimum_size.x = 34
-	var all_units = button("Взять всё",func(): picker.value = limit,limit==0)
-	all_units.reparent(line)
-	all_units.custom_minimum_size.x = 92
-	var hands = button("В руки",move_home.bind(key,false))
-	hands.reparent(line)
-	hands.custom_minimum_size.x = 78
+	var all_units = button("",func(): picker.text_changed.emit(str(limit)),limit==0)
+	var hands = button("",move_home.bind(key,false))
+	for action in [all_units,hands]:
+		action.reparent(line)
+		action.custom_minimum_size.x = 44
+		action.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		action.icon = MenuArt.art(&"take_all" if action==all_units else &"take_hands")
+		action.add_theme_constant_override("icon_max_width",28)
+		action.tooltip_text = "Взять всё" if action==all_units else "В руки"
 	var cart_action = null
 	if nearby:
-		cart_action = button("В тачку",move_home.bind(key,true))
+		cart_action = button("",move_home.bind(key,true))
+		cart_action.tooltip_text = "В тачку"
+		cart_action.icon = MenuArt.art(&"cart")
+		cart_action.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cart_action.add_theme_constant_override("icon_max_width",28)
 		cart_action.reparent(line)
-		cart_action.custom_minimum_size.x = 82
+		cart_action.custom_minimum_size.x = 44
 	var hand_limit = fits_units(key,false)
 	var cart_limit = fits_units(key,true) if nearby else 0
-	var update = func(n):
-		quantities[key] = int(n)
+	var update = func(value):
+		var n = clampi(int(value),mini(1,limit),limit)
+		quantities[key] = n
 		minus.disabled = n<=1
 		plus.disabled = n>=limit
 		hands.disabled = n<=0 or n>hand_limit
 		if cart_action:
 			cart_action.disabled = n<=0 or n>cart_limit
-	picker.value_changed.connect(update)
-	update.call(picker.value)
+		var caret = picker.caret_column
+		if picker.text!=str(n):
+			picker.text = str(n)
+			picker.caret_column = caret
+	picker.text_changed.connect(func(value):
+		if value.is_empty():
+			update.call(1)
+			picker.select_all()
+		else:
+			update.call(value))
+	picker.focus_exited.connect(func(): update.call(picker.text))
+	picker.text_submitted.connect(func(value): update.call(value))
+	update.call(quantities.get(key,1))
 
 
 func move_home(key,to_cart):
@@ -1258,7 +1327,8 @@ func craft_menu():
 	page("Верстак")
 	column.get_child(0).set_meta("workbench_view",true)
 	if sewing>0:
-		note("Идёт пошив")
+		note("Пошив   •   %d с" % ceili(sewing))
+		column.get_child(-1).set_meta("craft_timer","bag")
 	elif not backpack:
 		MenuArt.attach(button("%s   •   15 волокон и 2 дерева" % ("Улучшить до рюкзака" if sack else "Сшить мешок"),sew,not inv.can_pay(BAG_COST)),&"bag",34)
 	if player.tools and kit.owned:
@@ -1275,8 +1345,32 @@ func take_tools():
 	if by_home() and (not kit.owned or not player.tools):
 		kit.owned = true
 		player.tools = true
-		hud.notify_player("Получены топор, кирка, молоток и динамо")
 		workbench()
+		var receipt := AcceptDialog.new()
+		receipt.title = "Заброшенный сундук"
+		var loot := VBoxContainer.new()
+		receipt.add_child(loot)
+		for entry in [[null,"Вы получили:"],[&"axe","Топор"],[&"pick","Кирку"],[&"hammer","Молоток"],[&"dynamo","Динамо-машину"]]:
+			var row := HBoxContainer.new()
+			loot.add_child(row)
+			if entry[0]!=null:
+				var picture := TextureRect.new()
+				picture.texture = MenuArt.art(entry[0])
+				picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				picture.custom_minimum_size = Vector2(36,36)
+				row.add_child(picture)
+			var label := Label.new()
+			label.text = entry[1]
+			row.add_child(label)
+		receipt.ok_button_text = "Понятно"
+		receipt.add_theme_stylebox_override("panel",WorkshopArt.window(18))
+		hud.style_button(receipt.get_ok_button())
+		receipt.get_ok_button().focus_mode = Control.FOCUS_ALL
+		receipt.get_ok_button().custom_minimum_size = Vector2(150,40)
+		receipt.confirmed.connect(receipt.queue_free)
+		receipt.canceled.connect(receipt.queue_free)
+		add_child(receipt)
+		receipt.popup_centered(Vector2i(340,270))
 
 
 func sew():

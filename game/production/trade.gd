@@ -248,6 +248,13 @@ func row(key,cost,sale):
 		b.custom_minimum_size.x = 50
 		if step==0:
 			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if sale:
+		var full = t.button("",change.bind(key,available(key),true),available(key)==0)
+		full.reparent(line)
+		full.icon = t.MenuArt.art(&"take_all")
+		full.tooltip_text = "Продать всё доступное количество"
+		full.custom_minimum_size.x = 42
+		full.add_theme_constant_override("icon_max_width",25)
 
 
 var port_selected := false
@@ -285,7 +292,15 @@ func orders():
 	t.button("Получение   •   "+("Лавка" if small_delivery else "Порт"),destination,basket.has(&"spool") or not near() or not t.port())
 	var cost = total(basket,purchase_prices())
 	t.note("В корзине   •   "+summary(basket),15)
-	t.button("Заказать   •   %d $   •   20 с" % cost,checkout,cost==0 or cost>t.inv.counts.credits or (small_delivery and not near()))
+	var submit = t.button("Заказать   •   %d $   •   20 с" % cost,checkout,cost==0 or cost>t.inv.counts.credits or (small_delivery and not near()))
+	if cost>0:
+		for state in ["normal","hover","pressed","disabled"]:
+			var skin = submit.get_theme_stylebox(state).duplicate()
+			if skin is StyleBoxFlat:
+				skin.bg_color = Color("ff9f38") if state=="hover" else Color("ea821b")
+				submit.add_theme_stylebox_override(state,skin)
+			submit.add_theme_color_override("font_"+state+"_color",Color("172528"))
+		submit.add_theme_color_override("font_color",Color("172528"))
 	t.note("Комплектующие",16)
 	for key in GOODS:
 		if key==&"spool" and not near():

@@ -67,17 +67,20 @@ func run():
 	var id = land.home_tree_start
 	wood.deplete()
 	rock.deplete()
-	check(land.regrowth.get(id)==180 and land.regrowth.get(1)==180,"Separate cooldowns")
+	check(land.regrowth.get(id)==180 and not land.regrowth.has(1),"Only trees regenerate")
 	await physics_frame
 	land._physics_process(65)
 	check(not deposit(id) and not deposit(1),"No instant respawn")
+	var old_world = saves.snapshot()
+	old_world.regrowth[1] = 90.0
+	check(saves.restore(old_world) and not land.regrowth.has(1),"Ignore obsolete rock cooldown")
 	check(saves.save_game() and saves.load_game(),"Save regrowth")
 	check(land.regrowth.has(id) and absf(land.regrowth[id]-115)<1.1 and p.tool_levels=={"axe":2,"pick":2},"Keep timers and tools")
 	var pos = land.placements[id].at
 	var blocker = site(K.STORE,pos.x,pos.z)
 	await frames()
 	land._physics_process(116)
-	check(not deposit(id) and is_instance_valid(deposit(1)),"Workshop blocks tree, stone returns")
+	check(not deposit(id) and not deposit(1),"Workshop blocks tree and stone stays depleted")
 	blocker.free()
 	await frames()
 	t.dirty = false

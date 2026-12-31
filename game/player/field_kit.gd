@@ -19,10 +19,7 @@ var load_box: MeshInstance3D
 var cargo := {}
 var pushing := false
 var making := 0.0
-var dynamo := Node3D.new()
-var rotor := Node3D.new()
 var owned := false
-var power := 0.0
 
 
 func setup(owner_node):
@@ -66,15 +63,7 @@ func setup(owner_node):
 			S.taper(hub,Vector3.ZERO,0.34,0.34,0.21,STEEL).rotation.z = PI/2
 			S.taper(hub,Vector3.ZERO,0.21,0.21,0.23,Color("b1c6ce")).rotation.z = PI/2
 			S.box(hub,Vector3.ZERO,Vector3(0.25,0.29,0.08),GOLD)
-	add_child(dynamo)
-	dynamo.hide()
-	S.box(dynamo,Vector3(0,0.12,0),Vector3(1,0.24,0.8),STEEL)
-	S.box(dynamo,Vector3(0,0.43,0),Vector3(0.67,0.6,0.56),GOLD)
-	dynamo.add_child(rotor)
-	rotor.position = Vector3(0,0.54,0.36)
-	S.taper(rotor,Vector3.ZERO,0.37,0.37,0.14,STEEL).rotation.x = PI/2
-	S.box(rotor,Vector3(0,0,0.09),Vector3(0.64,0.09,0.06),Color("bccfdd"))
-	S.box(rotor,Vector3(0.27,0,0.21),Vector3(0.08,0.08,0.23),WOOD)
+
 
 
 func capacity() -> float:
@@ -96,6 +85,7 @@ func workbench():
 		t.forge.craft_card("cart","Деревянная тачка   •   20 с",COST,craft,not t.inv.can_pay(COST))
 	elif making>0:
 		t.note("Тачка   •   %d с" % ceili(making))
+		t.column.get_child(-1).set_meta("craft_timer","cart")
 	elif metal:
 		t.note("Металлическая тележка   •   300 кг",18)
 
@@ -115,10 +105,6 @@ func near_cart():
 	return cart.visible and p.position.distance_to(cart.position)<=3.0
 
 
-func near_dynamo():
-	return dynamo.visible and p.position.distance_to(dynamo.position)<=2.5
-
-
 func installed():
 	for site in get_tree().get_nodes_in_group("manual_generators"):
 		if site.type_id==t.Factory.Kind.DYNAMO and site.work.is_empty():
@@ -127,10 +113,8 @@ func installed():
 
 
 func powered(target):
-	if owned and not dynamo.visible:
-		var site = installed()
-		return site!=null and site.burn>0 and target.kind!=&"fiber" and p.position.distance_to(site.position)<=RANGE and target.global_position.distance_to(site.position)<=RANGE
-	return dynamo.visible and power>0 and target.kind!=&"fiber" and p.position.distance_to(dynamo.position)<=RANGE and target.global_position.distance_to(dynamo.position)<=RANGE
+	var site = installed() if owned else null
+	return site!=null and site.burn>0 and target.kind!=&"fiber" and p.position.distance_to(site.position)<=RANGE and target.global_position.distance_to(site.position)<=RANGE
 
 
 func clear_spot(spot: Vector3,radius: float) -> bool:
@@ -147,56 +131,20 @@ func clear_spot(spot: Vector3,radius: float) -> bool:
 	return true
 
 
-func place_dynamo():
-	for offset in [0,1,-1,2,-2,3,-3,4]:
-		var angle: float = body.rotation.y+offset*PI/4
-		var spot: Vector3 = p.position+Vector3.FORWARD.rotated(Vector3.UP,angle)*2.1
-		spot.y = t.land.elevation(Vector2(spot.x,spot.z))
-		if spot.y<0 or absf(spot.y-p.position.y)>0.8 or not clear_spot(spot,0.6):
-			continue
-		if p.target and spot.distance_to(p.target.global_position)<1.9:
-			continue
-		if cart.visible and spot.distance_to(cart.position)<1.45:
-			continue
-		dynamo.rotation.y = angle
-		dynamo.position = spot
-		dynamo.show()
-		return
-	t.hud.notify_player("Выберите свободное место на суше")
-
-
 func handle(key):
 	if t.mode!="" or t.hud.menu.visible or t.hud.build_status.visible or p.working:
 		return false
 	if key==KEY_Q and near_cart():
 		pushing = not pushing
 		return true
-	if not owned or pushing or key not in [KEY_Z,KEY_X]:
-		return false
-	if key==KEY_Z:
-		if installed():
-			return true
-		if near_dynamo():
-			dynamo.hide()
-			power = 0
-		elif dynamo.visible:
-			t.hud.notify_player("Подойдите к динамо-машине")
-		else:
-			place_dynamo()
-	return true
+	return false
 
 
 func busy(axis,delta):
 	if owned and not pushing and axis.is_zero_approx() and Input.is_action_pressed("interact"):
 		if p.working and p.electric:
-			if near_dynamo():
-				power = 1.0
 			return false
-		var site = installed() if not dynamo.visible else null
-		if near_dynamo():
-			var starting_portable = power<=0
-			power = 1.0
-			return starting_portable or not p.target or not Input.is_action_just_pressed("interact")
+		var site = installed()
 		if site and p.position.distance_to(site.position)<=3:
 			var starting = site.burn<=0 or not site.enabled
 			site.enabled = true
@@ -240,21 +188,10 @@ func tick(delta):
 			cart.position = t.harbor.HOME+Vector3(0,0,3)
 			cart.show()
 			t.hud.notify_player("Тачка готова у дома   •   Q взять за ручки")
-	if power>0:
-		rotor.rotation.z += delta*21
-	power = maxf(0,power-delta)
 	var lines := PackedStringArray()
 	if near_cart():
 		var action = "[Q] оставить" if pushing else "[Q] взять"
-		lines.append("%s %s/%d кг   •   %s   •   [H] груз" % ["Тележка" if metal else "Тачка",t.hud.number(mass()),capacity(),action])
-	if owned and not pushing:
-		if dynamo.visible:
-			var info = "Динамо   %d м" % ceili(p.position.distance_to(dynamo.position))
-			if power>0:
-				info += "   •   %d с" % ceili(power)
-			elif near_dynamo():
-				info += "   •   Удерживайте E"
-			lines.append(info+("   [Z] убрать" if near_dynamo() else ""))
+		lines.append(action+"   •   [H] груз" if pushing else "%s %s/%d кг   •   %s   •   [H] груз" % ["Тележка" if metal else "Тачка",t.hud.number(mass()),capacity(),action])
 	status.visible = not lines.is_empty() and not t.hud.menu.visible and not t.hud.build_status.visible
 	status.text = "\n".join(lines)
 
@@ -364,8 +301,8 @@ func move_item(key,loading,site):
 
 func snapshot():
 	return {"metal":metal,"cart":cart.visible,"pos":cart.position,"yaw":cart.rotation.y,"cargo":cargo.duplicate(),
-		"making":making,"owned":owned,"placed":dynamo.visible,"location":dynamo.position,
-		"angle":dynamo.rotation.y,"power":power}
+		"making":making,"owned":owned,"placed":false,"location":Vector3.ZERO,
+		"angle":0.0,"power":0.0}
 
 
 func valid(data):
@@ -406,8 +343,4 @@ func restore(data):
 	cargo = data.get("cargo",{}).duplicate()
 	making = data.get("making",0.0)
 	owned = data.get("owned",false)
-	dynamo.visible = data.get("placed",false)
-	dynamo.position = data.get("location",Vector3.ZERO)
-	dynamo.rotation.y = data.get("angle",0.0)
-	power = minf(1.0,data.get("power",0.0))
 	set_metal(data.get("metal",false))

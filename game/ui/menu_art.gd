@@ -3,6 +3,14 @@ extends RefCounted
 const Factory = preload("res://game/building/factory.gd")
 const Parts = preload("res://game/ui/component_icons.gd")
 const DRAWINGS = {
+	"all_stock": '<path fill="#f3b35a" d="M2 14L13 9L24 14L13 20ZM2 17L12 23V34L2 28ZM15 23L24 17V29L15 34Z"/><path fill="#83d8ca" d="M23 27L34 21L46 27L34 33ZM23 30L33 36V46L23 40ZM36 36L46 30V40L36 46Z"/><path fill="#bce777" d="M21 5L32 0L43 5L32 11ZM21 8L31 14V21L21 16ZM34 14L43 8V17L34 21Z"/>',
+	"moneybag": '<path fill="#f8c56d" d="M14 4L24 7L35 4L30 14Q50 34 39 42Q22 49 8 41Q0 30 18 14Z"/><path stroke="#885529" fill="none" stroke-width="3" d="M15 14H33M30 22H21Q15 25 21 29H27Q33 33 27 36H17M24 18V40"/>',
+	"bolt_ring": '<circle cx="24" cy="24" r="21" fill="#173844" stroke="#ffce64" stroke-width="3"/><path fill="#ffce64" d="M24 7H34L26 21H36L16 42L21 27H13Z"/>',
+	"level_home": '<path fill="#ffc568" d="M3 25L19 9L35 25V44H4Z"/><path fill="#204755" d="M12 44V29H22V44Z"/><path fill="#65ef79" d="M28 15L38 3L48 15H42V34H34V15Z"/>',
+	"hammer": '<path fill="#c38442" d="M6 38L29 14L35 20L12 45Z"/><path fill="#a2c6d6" d="M14 8L24 1L46 23L38 31Z"/>',
+	"dynamo": '<rect x="3" y="12" width="42" height="31" rx="6" fill="#ec9931"/><circle cx="21" cy="27" r="13" fill="#23465b"/><path stroke="#c1eef6" stroke-width="4" fill="none" d="M21 27L30 6H44"/>',
+	"take_all": '<path fill="#f3bd64" d="M4 23L23 14L44 23L24 33ZM4 26L22 35V46L4 37ZM26 35L44 26V37L26 46Z"/><path stroke="#e5f5fb" stroke-width="4" fill="none" d="M10 3L24 10L38 3M10 11L24 18L38 11"/>',
+	"take_hands": '<path fill="#ffc15d" d="M15 5H33V22H15Z"/><path fill="#945a2d" d="M22 5H26V14H22Z"/><path fill="#daf1f6" d="M3 16Q6 13 9 18L12 28L18 31L14 25Q15 21 19 24L23 31V44H12L4 32ZM45 16Q42 13 39 18L36 28L30 31L34 25Q33 21 29 24L25 31V44H36L44 32Z"/>',
 	"axe": '<g transform="rotate(36 24 24)"><rect x="20" y="4" width="7" height="43" rx="3" fill="#c47a3c"/><path d="M22 18V43" stroke="#f9be71" stroke-width="2"/><path fill="#6790a4" d="M7 6H29L38 2V24L28 17H7Z"/><path fill="#e1f3fc" d="M34 4L40 1Q45 13 40 26L34 21Z"/><rect x="19" y="6" width="9" height="12" rx="2" fill="#ffb745"/></g>',
 	"pick": '<g transform="rotate(38 24 24)"><rect x="21" y="6" width="7" height="42" rx="3" fill="#d08a42"/><path fill="#8db0bd" d="M0 22Q20 -9 48 22L30 15H18Z"/><path fill="#def7ff" d="M0 22Q20 -9 48 22Q21 0 0 22"/><rect x="18" y="6" width="12" height="10" rx="2" fill="#ffc352"/></g>',
 	"ore": '<path fill="#435166" d="M1 34L8 16L26 5L46 23L42 39L22 44Z"/><path fill="#90a2af" d="M8 16L26 5L46 23L30 26Z"/><path fill="#6c7f87" d="M8 16L30 26L22 44L1 34Z"/><path fill="#be7356" d="M11 18L18 14L25 20L19 24ZM25 29L36 24L39 33L29 37ZM7 32L12 25L19 30L15 37Z"/>',

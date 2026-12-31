@@ -68,6 +68,7 @@ func setup(host):
 func refresh():
 	for slot in stations:
 		var s = stations[slot]
+		s.model.position = t.harbor.HOME+s.collider.position-Vector3.UP*0.73
 		s.model.visible = built[slot] or jobs.has(slot)
 		s.collider.set_deferred("disabled",not s.model.visible)
 		s.model.scale.y = 1.0 if built[slot] else 0.1
@@ -104,7 +105,7 @@ func blocked(id):
 		var spot = stations[id].model.position
 		if not t.kit.clear_spot(spot,0.95):
 			return "Освободите место справа от дома"
-		if t.player.position.distance_to(spot)<1.45 or (t.kit.cart.visible and t.kit.cart.position.distance_to(spot)<1.7) or (t.kit.dynamo.visible and t.kit.dynamo.position.distance_to(spot)<1.45):
+		if t.player.position.distance_to(spot)<1.45 or (t.kit.cart.visible and t.kit.cart.position.distance_to(spot)<1.7):
 			return "Отойдите и уберите оборудование справа от дома"
 	elif recipe.slot in built and not built[recipe.slot]:
 		return "Сначала постройте оборудование"

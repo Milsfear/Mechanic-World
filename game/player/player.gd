@@ -55,6 +55,8 @@ func step_height() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if transport.harbor.opening<transport.harbor.EXIT_END:
+		return
 	if transport.ferry or transport.shade.visible or hud.menu.visible or $"../Demolition".shade.visible or $"../SaveGame".confirmation.visible:
 		cancel_work()
 		return
