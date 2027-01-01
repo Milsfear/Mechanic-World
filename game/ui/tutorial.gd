@@ -12,15 +12,20 @@ var pulse := 0.0
 var refresh := 0.0
 var fiber: Node3D
 var tree: Node3D
+var trade_lesson = preload("res://game/ui/trade_lesson.gd").new()
+var power_lesson = preload("res://game/ui/power_lesson.gd").new()
+var complete := false
+var muted := false
+var destination: Node3D
 
 
 func setup(manager):
 	host = manager
-	host.hud.add_child(task)
+	overlay.add_child(task)
 	task.position = Vector2(18,78)
-	task.custom_minimum_size = Vector2(304,86)
+	task.custom_minimum_size = Vector2(280,86)
 	task.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	task.add_theme_font_size_override("font_size",16)
+	task.add_theme_font_size_override("font_size",15)
 	task.add_theme_color_override("font_color",Color("fff1c8"))
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("102b35ef")
@@ -37,6 +42,39 @@ func setup(manager):
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.draw.connect(draw_help)
+	task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	task.size.x = 280
+
+
+func snapshot():
+	return {"sold":trade_lesson.sold,"smelted":trade_lesson.smelted,"complete":complete,
+		"muted":muted,"walk":host.player.movement_lesson.remaining.duplicate()}
+
+
+func valid(data):
+	if not data is Dictionary:
+		return false
+	for key in ["sold","smelted","complete","muted"]:
+		if not data.get(key,false) is bool:
+			return false
+	var walk = data.get("walk",[])
+	if not walk is Array or walk.size()>4:
+		return false
+	for direction in walk:
+		if not direction is Vector2 or direction not in host.player.movement_lesson.STEPS:
+			return false
+	return true
+
+
+func restore(data):
+	trade_lesson.sold = data.get("sold",false)
+	trade_lesson.smelted = data.get("smelted",false)
+	complete = data.get("complete",false)
+	muted = data.get("muted",false)
+	var movement = host.player.movement_lesson
+	movement.remaining.assign(data.get("walk",movement.STEPS.keys()))
+	destination = null
+	refresh = 0
 
 
 func landing():
@@ -67,6 +105,13 @@ func _input(event):
 	if landing():
 		if event is InputEventMouse or event is InputEventKey or event is InputEventScreenTouch:
 			get_viewport().set_input_as_handled()
+		return
+	if not active() and not complete and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F2:
+		muted = not muted
+		if muted:
+			host.hud.notify_player("[F2]  Показать подсказки")
+		refresh = 0
+		get_viewport().set_input_as_handled()
 		return
 	if not active() or host.shade.visible or host.get_node("../SaveGame").confirmation.visible:
 		return
@@ -108,7 +153,7 @@ func home_page():
 func nearest(kind):
 	var best = null
 	var distance := INF
-	for site in get_tree().get_nodes_in_group("deposits"):
+	for site in get_tree().get_nodes_in_group("veins" if kind==&"ore" else "deposits"):
 		if site.kind!=kind or site.is_queued_for_deletion():
 			continue
 		var d = host.player.global_position.distance_squared_to(site.global_position)
@@ -128,7 +173,7 @@ func hint_text():
 	var fiber := mini(15,int(host.inv.counts.fiber))
 	match step():
 		Step.CHEST:
-			return "Дом механика\nНажмите E у двери дома"
+			return host.player.movement_lesson.hint(host.by_home())
 		Step.GATHER:
 			if must_unload():
 				return "Руки заняты   •   Дом [E]\nРазгрузите всё и продолжите сбор"
@@ -146,17 +191,32 @@ func _process(delta):
 	if not host:
 		return
 	pulse += delta
-	var show_task = active() and not (is_instance_valid(popup) and popup.visible) and not landing() and not host.shade.visible and not host.hud.stock_panel.visible and not host.get_node("../SaveGame").confirmation.visible
-	task.visible = show_task
-	if show_task:
-		task.text = hint_text()
 	refresh -= delta
-	if show_task and step()==Step.GATHER and refresh<=0:
-		refresh = 0.25
-		fiber = nearest(&"fiber") if host.inv.counts.fiber<15 else null
-		tree = nearest(&"wood") if host.inv.counts.wood<2 else null
-	if active() or overlay.visible:
-		overlay.visible = active()
+	var blocked = landing() or host.hud.stock_panel.visible or host.hud.menu.visible or host.guide.visible or host.dialog.shade.visible or host.get_node("../SaveGame").confirmation.visible or (is_instance_valid(popup) and popup.visible)
+	if active():
+		task.visible = not blocked and not host.shade.visible
+		if task.visible:
+			task.text = hint_text()
+		if task.visible and step()==Step.GATHER and refresh<=0:
+			refresh = 0.25
+			fiber = nearest(&"fiber") if host.inv.counts.fiber<15 else null
+			tree = nearest(&"wood") if host.inv.counts.wood<2 else null
+	else:
+		if not complete and refresh<=0:
+			refresh = 0.25
+			var hint = trade_lesson.hint(host)
+			destination = trade_lesson.target
+			if hint.is_empty():
+				hint = power_lesson.hint(host)
+				destination = power_lesson.target
+			complete = hint.is_empty()
+			if complete and not muted:
+				host.hud.notify_player("Бур добыл руду! Обучение завершено.")
+			task.text = hint+"\n[F2]  Скрыть подсказки"
+		task.visible = not blocked and not complete and not muted
+	overlay.visible = not blocked and (active() or task.visible)
+	if overlay.visible:
+		task.size.y = task.get_combined_minimum_size().y
 		overlay.queue_redraw()
 
 
@@ -173,11 +233,11 @@ func arrow(start:Vector2, direction:Vector2, length:float):
 
 
 func draw_help():
-	if not active() or landing():
+	if landing():
 		return
 	var wave := sin(pulse*4.0)
 	if host.shade.visible:
-		if is_instance_valid(focus_button) and focus_button.is_visible_in_tree() and not focus_button.is_queued_for_deletion():
+		if active() and is_instance_valid(focus_button) and focus_button.is_visible_in_tree() and not focus_button.is_queued_for_deletion():
 			var rect := focus_button.get_global_rect()
 			if rect.size.x<10:
 				return
@@ -192,6 +252,12 @@ func draw_help():
 	var pos:Vector3 = host.player.global_position+Vector3.UP
 	var start := cam.unproject_position(pos)
 	if not cam.is_position_in_frustum(pos):
+		return
+	if not active():
+		if is_instance_valid(destination):
+			draw_direction(start,cam.unproject_position(destination.global_position+Vector3.UP)-start,wave)
+		return
+	if step()==Step.CHEST and not host.player.movement_lesson.done():
 		return
 	if step()==Step.GATHER and not must_unload():
 		var directions: Array[Vector2] = []

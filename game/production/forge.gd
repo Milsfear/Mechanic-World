@@ -259,6 +259,8 @@ func tick(delta):
 
 
 func finish(id):
+	if id=="ingot":
+		t.tutorial.trade_lesson.smelted = true
 	if id in built:
 		built[id] = true
 	elif id=="cart":

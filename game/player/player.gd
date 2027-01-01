@@ -5,6 +5,7 @@ const REACH := 3.0
 @onready var pivot: Node3D = $Pivot
 var target: StaticBody3D
 var tools := false
+var movement_lesson = preload("res://game/ui/movement_lesson.gd").new()
 var tool_levels := {"axe":1,"pick":1}
 var electric := false
 var at_home := false
@@ -74,6 +75,8 @@ func _physics_process(delta: float) -> void:
 	if position.y < -0.18:
 		position = before
 		velocity = Vector3.ZERO
+	if not tools and not movement_lesson.done() and not axis.is_zero_approx():
+		movement_lesson.record(axis,pivot.basis.inverse()*(position-before))
 	var previous := crossing
 	crossing = move_toward(crossing,step_height(),delta*7.0)
 	$Mechanic.walk((position-before)*Vector3(1,0,1)/delta,delta,crossing,(crossing-previous)/delta)
@@ -115,6 +118,7 @@ func _physics_process(delta: float) -> void:
 		if at_shop:
 			transport.shop()
 		elif at_home:
+			movement_lesson.remaining.clear()
 			transport.workbench()
 		elif target:
 			var reason := blocked_reason(target.kind)

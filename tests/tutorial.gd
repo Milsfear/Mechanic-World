@@ -35,6 +35,13 @@ func run():
 	t.hud.stock_button.pressed.emit()
 	await frames()
 	check(q.task.visible,"Hint returns")
+	for action in ["move_forward","move_left","move_back","move_right"]:
+		check(not p.movement_lesson.done(),"Next walking direction")
+		Input.action_press(action)
+		await physics_frame
+		await physics_frame
+		Input.action_release(action)
+	check(p.movement_lesson.done() and q.hint_text().contains("E"),"Walk and interact")
 	builder.toggle_menu()
 	check(not t.hud.menu.visible,"No early construction")
 	await approach(157,4)
@@ -79,7 +86,8 @@ func run():
 	q.focus_button.pressed.emit()
 	t._physics_process(10.2)
 	await frames()
-	check(t.sack and not q.task.visible and t.hud.toggle.visible,"World unlocked")
+	q._process(0.3)
+	check(t.sack and q.task.visible and t.hud.toggle.visible,"World unlocked with optional lessons")
 	t.close()
 	await approach(148,9)
 	await interact()

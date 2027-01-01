@@ -760,6 +760,7 @@ func deliver(delta):
 				order.depart = 0.0
 				var income = trade.total(order.goods,Trade.PRICES)
 				inv.add(&"credits",income)
+				tutorial.trade_lesson.sold = true
 				trade.receipt = "Продано   •   +%d $" % income
 				hud.notify_player(trade.receipt)
 				if shade.visible and column.get_child_count()>0:
@@ -937,7 +938,7 @@ func snapshot(nodes):
 	for r in routes:
 		lines.append({"kind":r.kind,"from":nodes.find(r.a),
 			"to":nodes.find(r.b),"item":r.item,"back":r.back,"load":r.load,"offload":r.offload,"returning":r.returning,"distance":r.distance,"points":r.points})
-	return {"tutorial_unpacked":tutorial.unpacked,"research":energy.snapshot(),"industry_v2":true,"industry":energy.industry,"energy":energy.level,"hydro":energy.hydro,"trade":trade.snapshot(),"forge":forge.snapshot(),"kit":kit.snapshot(),"tools":player.tools,"tool_levels":player.tool_levels.duplicate(),"sack":sack,"backpack":backpack,"sewing":sewing,"chest":chest.duplicate(),
+	return {"lessons":tutorial.snapshot(),"tutorial_unpacked":tutorial.unpacked,"research":energy.snapshot(),"industry_v2":true,"industry":energy.industry,"energy":energy.level,"hydro":energy.hydro,"trade":trade.snapshot(),"forge":forge.snapshot(),"kit":kit.snapshot(),"tools":player.tools,"tool_levels":player.tool_levels.duplicate(),"sack":sack,"backpack":backpack,"sewing":sewing,"chest":chest.duplicate(),
 		"carried":inv.carried.duplicate(),"gathered":inv.gathered.duplicate(),"shore_home":harbor.HOME==harbor.SHORE_HOME,"opening":harbor.opening,"upgrade":harbor.upgrade,"home":home_rank,"pack":pack.duplicate(),"supplies":supplies.duplicate(),"fleet":fleet.duplicate(),"islands":islands.size(),"order":order.duplicate(true),"routes":lines}
 
 
@@ -986,6 +987,7 @@ func restore(data,nodes):
 	backpack = data.get("backpack",false)
 	sack = backpack or data.get('sack',false)==true
 	sewing = data.get("sewing",0.0)
+	tutorial.restore(data.get("lessons",{}))
 	tutorial.unpacked = data.get("tutorial_unpacked",false)==true
 	player.get_node("Mechanic").backpack.visible = sack
 	chest = data.get("chest",{}).duplicate()
@@ -1006,7 +1008,7 @@ func restore(data,nodes):
 
 
 func valid(data,nodes):
-	if not data.get("tutorial_unpacked",false) is bool:
+	if not tutorial.valid(data.get("lessons",{})) or not data.get("tutorial_unpacked",false) is bool:
 		return false
 	if not data.get("industry",0) is int or data.get("industry",0) not in [0,1,2,3]:
 		return false
