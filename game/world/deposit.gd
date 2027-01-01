@@ -75,8 +75,6 @@ func setup(resource: StringName, size: float, index: int) -> void:
 func deplete():
 	if is_queued_for_deletion():
 		return
-	if kind in [&"wood",&"stone"] and has_meta("index"):
-		get_parent().schedule_regrowth(get_meta("index"))
 	queue_free()
 
 

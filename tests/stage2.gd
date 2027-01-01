@@ -9,6 +9,7 @@ var camera: Camera3D
 func central_fixture():
 	var transport = current_scene.get_node("Transport")
 	transport.harbor.intro(27)
+	transport.sack = true
 	transport.inv.add(&"credits",10000)
 	for key in transport.inv.COMPONENTS:
 		transport.inv.add(key,100)

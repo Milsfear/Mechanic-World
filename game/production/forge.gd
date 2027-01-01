@@ -307,8 +307,8 @@ func restore(data):
 
 
 const TOOL_PRICES = {
-	"axe":{&"wood":2,&"stone":2,&"fiber":3},
-	"pick":{&"wood":2,&"stone":3,&"fiber":2}
+	"axe":{&"wood":2,&"ingot":1,&"fiber":3},
+	"pick":{&"wood":2,&"ingot":1,&"fiber":2}
 }
 
 

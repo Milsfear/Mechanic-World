@@ -127,6 +127,7 @@ func _ready() -> void:
 	gear.add_child(Icon.new("settings",Vector2(24,24)))
 	clear_background(gear)
 	gear.pressed.connect(func(): $"../Transport".settings())
+	gear.name = "SettingsButton"
 	locator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(locator)
 	locator.draw.connect(draw_locator)
@@ -159,7 +160,7 @@ func _ready() -> void:
 	counters.credits.modulate = WorkshopStyle.MONEY
 	counters.credits.text = "0 $"
 	add_art(counters.credits,&"moneybag")
-	grid_status = badge(Vector2(468,22),Vector2(460,44),16)
+	grid_status = badge(Vector2(468,22),Vector2(340,44),17)
 	grid_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	clear_background(grid_status)
 	add_art(grid_status,&"bolt_ring")
@@ -244,10 +245,14 @@ func notify_player(message: String) -> void:
 
 func _process(_delta: float) -> void:
 	var free = not ($"../Demolition".details.visible or build_status.visible or menu.visible or $"../Transport".shade.visible or $"../Demolition".shade.visible)
-	var allow_stock = free
+	var lessons = $"../Transport".tutorial
+	toggle.visible = not lessons.active()
+	stock_button.visible = not lessons.landing()
+	$SettingsButton.visible = not lessons.landing()
+	var allow_stock = free and not lessons.landing()
 	free = free and not prompt.visible
-	hints.visible = free and show_hints
-	reminder.visible = free and not show_hints
+	hints.visible = free and show_hints and not lessons.active()
+	reminder.visible = free and not show_hints and not lessons.active()
 	var camera := get_viewport().get_camera_3d()
 	var focus: Vector3 = $"../Player".global_position + Vector3.UP
 	var logistics = $"../Transport"
@@ -315,9 +320,7 @@ func update_unlocks(_catalog: Array, level: int) -> void:
 
 func show_grid(used: int, capacity: int, stopped: int) -> void:
 	grid_status.show()
-	grid_status.text = "Выработка %d кВт   •   Расход %d кВт" % [capacity,used]
-	if stopped:
-		grid_status.text += "   •   Простой %d" % stopped
+	grid_status.text = "↑ %d кВт   ·   ↓ %d кВт   ·   Простой %d" % [capacity,used,stopped]
 	grid_status.modulate = GOLD if stopped else Color("98ffbf")
 	grid_status.mouse_filter = Control.MOUSE_FILTER_STOP
-	grid_status.tooltip_text = "Генерация / потребление всех сетей. Пропускная способность указана на опорах. F переключает станцию."
+	grid_status.tooltip_text = "Выработка %d кВт, потребление %d кВт. Без питания %d потребителей.\nНагрузка сети указана на опорах. F переключает станцию." % [capacity,used,stopped]

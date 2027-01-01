@@ -5,6 +5,7 @@ func run():
 	builder = current_scene.get_node("Construction")
 	var t = current_scene.get_node("Transport")
 	t.harbor.intro(27)
+	t.sack = true
 	await frames()
 	var e = t.energy
 	t.player.position = t.harbor.HOME
@@ -75,13 +76,15 @@ func run():
 	var land = current_scene.get_node("Island")
 	var points = []
 	for n in range(land.home_tree_start,land.placements.size()):
+		if land.reserved(n):
+			continue
 		var pos = land.placements[n].at
 		for other in points:
 			check(pos.distance_to(other)>2,"Spacing")
 		points.append(pos)
 		check(land.is_rock(n)==(n>=land.home_tree_start+8),"Stone distribution")
 		check(absf(pos.z-land.stream_z(pos.x))>1.5,"Outside stream")
-	check(points.size()==12,"Starter resources")
+	check(points.size()==6,"Starter resources")
 	t.kit.cart.position = t.player.position
 	t.kit.cart.show()
 	t.kit.pushing = false

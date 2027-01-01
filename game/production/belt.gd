@@ -69,7 +69,7 @@ func route(a: Node3D, b: Node3D, restoring := false, selected: StringName = &"")
 	length_m = 0.0
 	if not a.processor or not b.processor:
 		return "Нет грузового разъёма"
-	if a.outgoing.size() >= 3 or b.incoming.size() >= 3:
+	if a.outgoing.size() >= 3:
 		return "Все разъёмы заняты"
 	item = a.processor.output
 	if item.is_empty() and not a.processor.relay and a.processor.accepts(selected):
@@ -80,6 +80,8 @@ func route(a: Node3D, b: Node3D, restoring := false, selected: StringName = &"")
 		return "Сначала подведите входящую ленту" if a.processor.relay else "Выберите груз"
 	if not b.processor.accepts(item):
 		return "Груз — %s   •   %s принимает: %s" % [Processor.ITEMS[item],b.title,b.processor.input_label()]
+	if b.incoming.size() >= maxi(3,b.processor.recipe.size()):
+		return "Все разъёмы заняты"
 	# Follow all branches of the same cargo, including mixed warehouses.
 	var pending := [b]
 	var visited := {}
@@ -147,6 +149,14 @@ func finish() -> void:
 	cargo = Node3D.new()
 	add_child(cargo)
 	match item:
+		&"sand":
+			Shapes.taper(cargo,Vector3.ZERO,0.36,0.09,0.39,Color("f6cc78"))
+		&"glass":
+			Shapes.box(cargo,Vector3.ZERO,Vector3(0.74,0.09,0.52),Color("73daec"))
+			Shapes.box(cargo,Vector3(0,0.05,0),Vector3(0.09,0.02,0.48),Color("dafaff")).rotation.y=0.4
+		&"wheel":
+			Vehicle.wheel(cargo,Vector3.ZERO,0.36)
+			cargo.rotation.z = PI/2
 		&"timber":
 			for x in [-0.16,0.16]:
 				Shapes.taper(cargo,Vector3(x,0,0),0.15,0.15,0.72,Color("b66a36")).rotation.x = PI/2
@@ -154,7 +164,7 @@ func finish() -> void:
 			Shapes.box(cargo,Vector3.ZERO,Vector3(0.62,0.34,0.55),Color("47566c"))
 			Shapes.taper(cargo,Vector3(0,0.21,0),0.27,0.12,0.17,Color("36cdba") if item==&"cu_dust" else Color("d5794b"))
 		&"chassis", &"car":
-			Vehicle.chassis(cargo)
+			Vehicle.chassis(cargo,item==&"car")
 			if item == &"car":
 				Vehicle.body(cargo)
 			cargo.scale = Vector3.ONE*0.39

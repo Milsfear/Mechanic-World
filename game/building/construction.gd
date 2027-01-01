@@ -39,6 +39,8 @@ func record_product(item: StringName) -> void:
 
 
 func toggle_menu() -> void:
+	if $"../Transport".tutorial.active() and not hud.menu.visible:
+		return
 	var was_open = hud.menu.visible
 	select(-1)
 	if was_open:
@@ -50,7 +52,7 @@ func toggle_menu() -> void:
 
 
 func select(index: int, repeat_placement := false) -> void:
-	if index>=0 and not can_build(index):
+	if index>=0 and ($"../Transport".tutorial.active() or not can_build(index)):
 		return
 	click = null
 	selected_item = &""
@@ -86,7 +88,7 @@ func select(index: int, repeat_placement := false) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if $"../Transport".shade.visible or $"../Demolition".shade.visible or $"../SaveGame".confirmation.visible:
+	if $"../Transport".tutorial.active() or $"../Transport".shade.visible or $"../Demolition".shade.visible or $"../SaveGame".confirmation.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_B:
@@ -105,7 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if $"../Transport".shade.visible or $"../Demolition".shade.visible or $"../SaveGame".confirmation.visible:
+	if $"../Transport".tutorial.active() or $"../Transport".shade.visible or $"../Demolition".shade.visible or $"../SaveGame".confirmation.visible:
 		click = null
 		return
 	if not preview and not linking:
@@ -159,16 +161,21 @@ func validate_site() -> String:
 	var price = Factory.CATALOG[preview.type_id].cost.credits
 	if inventory.counts.credits<price:
 		return "Нужно %d $   •   В наличии %d $" % [price,inventory.counts.credits]
-	var stream_z = $"../Island".stream_z(preview.position.x)
+	var land = $"../Island"
+	var stream_z = land.stream_z(preview.position.x)
 	if preview.type_id==Factory.Kind.WATER:
-		if absf(preview.position.z-stream_z)>2.0 or preview.position.x<127 or preview.position.x>177:
-			return "Выберите ручей у пирса"
+		if absf(preview.position.z-stream_z)>land.STREAM_HALF_WIDTH or not land.on_stream(preview.position.x):
+			return "Поставьте колесо на реку главного острова"
 		preview.position.z = stream_z
-		preview.rotation.y = -atan($"../Island".stream_z(preview.position.x+0.5)-$"../Island".stream_z(preview.position.x-0.5))
-	elif preview.position.x>=122 and preview.position.x<=182:
-		var extent = preview.footprint.size.z if absf(preview.basis.z.z)>0.5 else preview.footprint.size.x
-		if absf(preview.position.z-stream_z)<1.35+extent*0.5:
-			return "Русло ручья"
+		preview.rotation.y = -atan(land.stream_z(preview.position.x+0.5)-land.stream_z(preview.position.x-0.5))
+	elif region==0:
+		# A bend can reach the corner of a long building even when its centre is clear.
+		var half_size: Vector3 = preview.footprint.size * 0.5
+		if absf(preview.basis.z.z)<0.5:
+			half_size = Vector3(half_size.z,half_size.y,half_size.x)
+		for offset in [-half_size.x,0.0,half_size.x]:
+			if absf(preview.position.z-land.stream_z(preview.position.x+offset))<land.STREAM_HALF_WIDTH+half_size.z:
+				return "Русло реки"
 	if preview.type_id==Factory.Kind.DRILL:
 		var match_found := false
 		for vein in get_tree().get_nodes_in_group("veins"):
@@ -178,6 +185,8 @@ func validate_site() -> String:
 				break
 		if not match_found:
 			return "Поставьте бур на железную или медную жилу"
+	if preview.type_id==Factory.Kind.SAND and not $"../Island".on_sand(preview.position):
+		return "Поставьте карьер на светлый песок у моря"
 	if preview.type_id==Factory.Kind.SAW and not Factory.Small.find_tree(preview,null):
 		return "Нужны деревья в радиусе 10 м"
 	if preview.type_id in [Factory.Kind.MINE,Factory.Kind.COPPER_MINE] and not $"../Island".on_vein(preview.position,preview.type_id==Factory.Kind.COPPER_MINE):

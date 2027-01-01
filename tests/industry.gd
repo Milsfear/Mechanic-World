@@ -19,6 +19,7 @@ func run():
 	var t = current_scene.get_node("Transport")
 	var g = current_scene.get_node("Grid")
 	t.harbor.intro(27)
+	t.sack = true
 	await frames()
 	t.inv.add(&"wood",50)
 	t.inv.add(&"stone",40)

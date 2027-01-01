@@ -9,6 +9,7 @@ func run():
 	var t = current_scene.get_node("Transport")
 	var g = current_scene.get_node("Grid")
 	t.harbor.intro(27)
+	t.sack=true
 	await frames()
 	t.inv.add(&"credits",300)
 	t.player.position = t.harbor.HOME
@@ -37,7 +38,7 @@ func run():
 	await photo("home_craft")
 	cam._unhandled_input(wheel)
 	check(cam.distance==original_zoom,"Workbench blocks zoom")
-	check(t.previous.visible and t.previous.text=="Назад","Back below close")
+	check(t.previous.visible and t.previous.text=="Назад   [Backspace]","Back below close")
 	t.previous.pressed.emit()
 	t.column.get_child(2).get_child(0).pressed.emit()
 	check(t.previous.visible and t.column.get_child(0).text=="Ноутбук","Laptop")

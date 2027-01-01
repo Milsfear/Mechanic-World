@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 				job.update_job(delta)
 			break
 	if working:
-		if target!=working or axis.length_squared()>0.01 or (electric and not transport.kit.powered(target)):
+		if target!=working or blocked_reason(target.kind)!="" or axis.length_squared()>0.01 or (electric and not transport.kit.powered(target)):
 			cancel_work()
 			return
 		elapsed += delta
@@ -117,6 +117,10 @@ func _physics_process(delta: float) -> void:
 		elif at_home:
 			transport.workbench()
 		elif target:
+			var reason := blocked_reason(target.kind)
+			if not reason.is_empty():
+				hud.notify_player(reason)
+				return
 			if yield_count()==0:
 				hud.notify_player("Нет места   •   Разгрузите вещи у дома [E]")
 				return
@@ -136,15 +140,25 @@ func work_duration(item,boosted:bool) -> float:
 
 
 
+func blocked_reason(kind: StringName) -> String:
+	if not tools:
+		return "Заберите инструменты в сундуке у дома [E]"
+	if kind==&"copper_ore" and tool_levels.pick<2:
+		return "Для меди нужна кирка II   •   Дом → Верстак"
+	if transport.tutorial.active() and kind not in [&"wood",&"fiber"]:
+		return "Сначала создайте мешок у дома"
+	return ""
+
+
 func yield_count() -> int:
+	if blocked_reason(target.kind)!="":
+		return 0
 	var kind = target.kind
 	var units: int = 2 if target.is_in_group("veins") else target.amount
 	var boosted: bool = electric if working else transport.kit.powered(target)
 	if boosted:
 		if target.is_in_group("veins"):
 			units = 5
-	elif not tools and kind!=&"fiber":
-		units = 1
 	var mass: float = 6.0 if target.is_in_group("veins") else $Inventory.MASS[kind]
 	var space: float = transport.carry_limit()-transport.burden()
 	if transport.kit.can_load(kind):
@@ -158,6 +172,10 @@ func show_action():
 	elif at_home:
 		hud.prompt.text = "[ E ]   Войти в дом"
 	elif target:
+		var reason := blocked_reason(target.kind)
+		if reason!="":
+			hud.prompt.text = reason
+			return
 		var action := "Собрать"
 		if tools and target.kind!=&"fiber":
 			action = "Топор" if target.kind==&"wood" else "Кирка"
@@ -228,7 +246,7 @@ func select_nearest() -> void:
 			nearest = vein
 			distance = d
 	at_home = transport.by_home()
-	at_shop = not at_home and transport.trade.near() and transport.harbor.opening>=10
+	at_shop = not transport.tutorial.active() and not at_home and transport.trade.near() and transport.harbor.opening>=10
 	if at_home or at_shop:
 		nearest = null
 	if target == nearest:

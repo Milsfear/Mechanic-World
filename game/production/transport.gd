@@ -55,6 +55,9 @@ var energy = preload("res://game/electricity/research.gd").new()
 var forge = preload("res://game/production/forge.gd").new()
 var kit = preload("res://game/player/field_kit.gd").new()
 
+var tutorial = preload("res://game/ui/tutorial.gd").new()
+
+
 func _ready():
 	energy.t = self
 	trade.t = self
@@ -72,7 +75,6 @@ func _ready():
 	add_child(forge)
 	forge.setup(self)
 	builder.built.connect(mark_dirty)
-	land.deposit_restored.connect(mark_dirty)
 	get_tree().node_removed.connect(obstacle_removed)
 	timer = hud.badge(Vector2(24,321),Vector2(350,36),15)
 	timer.hide()
@@ -122,6 +124,8 @@ func _ready():
 			confirm_order_exit(go_back))
 	previous.hide()
 	shade.hide()
+	add_child(tutorial)
+	tutorial.setup(self)
 
 
 func confirm_order_exit(destination: Callable):
@@ -174,6 +178,8 @@ func stop_mode():
 
 
 func handbook():
+	if tutorial.active():
+		return
 	if hud.menu.visible:
 		builder.toggle_menu()
 	page("Справочник")
@@ -261,7 +267,7 @@ func button(title,action,locked=false):
 	column.add_child(b)
 	hud.style_button(b)
 	b.custom_minimum_size.y = 40
-	if title.contains("заброшенный сундук"):
+	if title.to_lower().contains("заброшенный сундук"):
 		WorkshopArt.decorate(b,true)
 	b.text = title
 	if title.contains(" $"):
@@ -273,6 +279,8 @@ func button(title,action,locked=false):
 
 
 func settings():
+	if tutorial.landing():
+		return
 	page("Настройки")
 	for pair in [["Звук","sounds","effects"],["Музыка","music","music_gain"]]:
 		var check := CheckBox.new()
@@ -289,7 +297,8 @@ func settings():
 		column.add_child(slider)
 	button("Сохранить игру   [F6]",func(): close(); $"../SaveGame".ask_save())
 	button("Загрузить игру   [F9]",func(): close(); $"../SaveGame".ask_load())
-	button("Тест   •   +100 ресурсов и 1000 $",bonus)
+	if not tutorial.active():
+		button("Тест   •   +100 ресурсов и 1000 $",bonus)
 	button("Выход",quit_page)
 
 
@@ -378,6 +387,8 @@ func order_status():
 
 
 func shop():
+	if tutorial.active():
+		return
 	if trade.near() and harbor.opening>=10:
 		trade.menu()
 
@@ -412,6 +423,7 @@ func production_overview():
 		var step = builder.learned
 		button("Производство   •   "+steps[step],energy.branch.bind(2))
 	note("2   •   Сборка на главном острове",19)
+	note("Колёса %d/4   •   Лобовое стекло %d/1" % [amount(&"wheel"),amount(&"glass")])
 	note("Шасси %d   •   Моторы %d   •   Автомобили %d" % [amount(&"chassis"),amount(&"motor"),amount(&"car")])
 	button("Открыть схемы сборки   [F1]",handbook)
 	note("3   •   Порты и рейсы",19)
@@ -567,6 +579,8 @@ func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and (hud.menu.visible or hud.build_status.visible):
 			return
+		if tutorial.active() and event.keycode!=KEY_ESCAPE:
+			return
 		if kit.handle(event.physical_keycode):
 			get_viewport().set_input_as_handled()
 			return
@@ -599,10 +613,14 @@ func _physics_process(delta):
 	if sewing>0:
 		sewing = maxf(0,sewing-delta)
 		if sewing==0:
+			var first_bag = not sack
 			backpack = sack
 			sack = true
+			if first_bag and shade.visible and column.get_child_count() and column.get_child(0).has_meta("workbench_view"):
+				workbench()
 			player.get_node("Mechanic").backpack.show()
-			hud.notify_player("Рюкзак готов   •   Теперь можно нести %d кг" % carry_limit())
+			var ready_text = "Рюкзак готов" if backpack else "Мешок готов"
+			hud.notify_player("%s   •   Теперь можно нести %d кг" % [ready_text,carry_limit()])
 			hud.sound.cue(&"upgrade")
 	if shade.visible and column.get_child_count()>0 and column.get_child(0).has_meta("workbench_view"):
 		for row in column.get_children():
@@ -919,7 +937,7 @@ func snapshot(nodes):
 	for r in routes:
 		lines.append({"kind":r.kind,"from":nodes.find(r.a),
 			"to":nodes.find(r.b),"item":r.item,"back":r.back,"load":r.load,"offload":r.offload,"returning":r.returning,"distance":r.distance,"points":r.points})
-	return {"research":energy.snapshot(),"industry_v2":true,"industry":energy.industry,"energy":energy.level,"hydro":energy.hydro,"trade":trade.snapshot(),"forge":forge.snapshot(),"kit":kit.snapshot(),"tools":player.tools,"tool_levels":player.tool_levels.duplicate(),"sack":sack,"backpack":backpack,"sewing":sewing,"chest":chest.duplicate(),
+	return {"tutorial_unpacked":tutorial.unpacked,"research":energy.snapshot(),"industry_v2":true,"industry":energy.industry,"energy":energy.level,"hydro":energy.hydro,"trade":trade.snapshot(),"forge":forge.snapshot(),"kit":kit.snapshot(),"tools":player.tools,"tool_levels":player.tool_levels.duplicate(),"sack":sack,"backpack":backpack,"sewing":sewing,"chest":chest.duplicate(),
 		"carried":inv.carried.duplicate(),"gathered":inv.gathered.duplicate(),"shore_home":harbor.HOME==harbor.SHORE_HOME,"opening":harbor.opening,"upgrade":harbor.upgrade,"home":home_rank,"pack":pack.duplicate(),"supplies":supplies.duplicate(),"fleet":fleet.duplicate(),"islands":islands.size(),"order":order.duplicate(true),"routes":lines}
 
 
@@ -968,6 +986,7 @@ func restore(data,nodes):
 	backpack = data.get("backpack",false)
 	sack = backpack or data.get('sack',false)==true
 	sewing = data.get("sewing",0.0)
+	tutorial.unpacked = data.get("tutorial_unpacked",false)==true
 	player.get_node("Mechanic").backpack.visible = sack
 	chest = data.get("chest",{}).duplicate()
 	inv.carried = data.get("carried",{}).duplicate()
@@ -987,6 +1006,8 @@ func restore(data,nodes):
 
 
 func valid(data,nodes):
+	if not data.get("tutorial_unpacked",false) is bool:
+		return false
 	if not data.get("industry",0) is int or data.get("industry",0) not in [0,1,2,3]:
 		return false
 	if not data.get("energy",0) is int or data.get("energy",0) not in [0,1,2,3,4] or not data.get("hydro",false) is bool:
@@ -1155,6 +1176,9 @@ func workbench():
 	if not by_home():
 		return
 	page("Дом механика")
+	if tutorial.active():
+		tutorial.home_page()
+		return
 	header_card(false)
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
@@ -1167,18 +1191,20 @@ func workbench():
 		MenuArt.attach(button(forge.title(),forge.menu),&"kiln" if forge.built.kiln else &"furnace")
 	if home_rank<3:
 		var price = home_price()
-		var upgrade = button("Level Up",improve_home,harbor.upgrade>0 or not inv.can_pay(price))
+		var upgrade = button("Улучшить",improve_home,harbor.upgrade>0 or not inv.can_pay(price))
 		var card = column.get_child(0)
 		upgrade.reparent(card,false)
 		upgrade.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 		upgrade.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		upgrade.offset_left = -175
+		upgrade.offset_left = -181
 		upgrade.offset_right = -17
 		upgrade.offset_top = -24
 		upgrade.offset_bottom = 24
 		upgrade.mouse_filter = Control.MOUSE_FILTER_STOP
 		upgrade.tooltip_text = "Улучшить дом   •   %d дерева + %d камня + %d $" % [price.wood,price.stone,price.credits]
-		MenuArt.attach(upgrade,&"level_home",36)
+		upgrade.icon = MenuArt.art(&"level_home")
+		upgrade.add_theme_constant_override("icon_max_width",36)
+		upgrade.add_theme_constant_override("h_separation",10)
 	MenuArt.attach(button("Комплектующие",component_stock.bind(workbench)),&"fasteners",32)
 	if not kit.owned or not player.tools:
 		button("Осмотреть заброшенный сундук",take_tools)
@@ -1324,13 +1350,23 @@ func move_home(key,to_cart):
 func craft_menu():
 	if not by_home():
 		return
+	if tutorial.active() and sewing==0 and tutorial.step()!=tutorial.Step.BENCH:
+		workbench()
+		return
 	page("Верстак")
 	column.get_child(0).set_meta("workbench_view",true)
 	if sewing>0:
 		note("Пошив   •   %d с" % ceili(sewing))
 		column.get_child(-1).set_meta("craft_timer","bag")
 	elif not backpack:
-		MenuArt.attach(button("%s   •   15 волокон и 2 дерева" % ("Улучшить до рюкзака" if sack else "Сшить мешок"),sew,not inv.can_pay(BAG_COST)),&"bag",34)
+		MenuArt.attach(button("%s   •   15 волокон и 2 дерева" % ("Улучшить до рюкзака" if sack else "Создать мешок"),sew,not inv.can_pay(BAG_COST)),&"bag",34)
+	if tutorial.active():
+		if sewing<=0:
+			var bag = column.get_child(-1)
+			bag.set_meta("right_arrow",true)
+			tutorial.highlight(bag)
+		return_button(workbench)
+		return
 	if player.tools and kit.owned:
 		forge.tool_card("axe","Топор")
 		forge.tool_card("pick","Кирка")
@@ -1345,8 +1381,9 @@ func take_tools():
 	if by_home() and (not kit.owned or not player.tools):
 		kit.owned = true
 		player.tools = true
-		workbench()
+		close()
 		var receipt := AcceptDialog.new()
+		tutorial.popup = receipt
 		receipt.title = "Заброшенный сундук"
 		var loot := VBoxContainer.new()
 		receipt.add_child(loot)
@@ -1374,6 +1411,8 @@ func take_tools():
 
 
 func sew():
+	if tutorial.active() and tutorial.step()!=tutorial.Step.BENCH:
+		return
 	if by_home() and not backpack and sewing==0 and inv.pay(BAG_COST):
 		sewing = 10.0
 		close()
@@ -1395,6 +1434,7 @@ func unload():
 	for key in pack:
 		deposit_home(key,pack[key])
 	pack.clear()
+	tutorial.unpacked = true
 	workbench()
 
 
@@ -1415,7 +1455,7 @@ func carry_limit():
 func weight(key):
 	if key in inv.COMPONENTS:
 		return 1
-	return {&"ore":6,&"copper_ore":6,&"ingot":5,&"copper":5,&"wire":2,&"coil":4,&"gear":4,&"motor":25,&"car":1000,&"chassis":250,&"coal":1,&"part":2,&"magnet":1,&"rubber":2,&"bearing":2,&"electronics":1,&"fuel":5,&"timber":4,&"fe_dust":3,&"cu_dust":3}[key]
+	return {&"ore":6,&"copper_ore":6,&"ingot":5,&"copper":5,&"wire":2,&"coil":4,&"gear":4,&"sand":3,&"glass":12,&"wheel":10,&"motor":25,&"car":1000,&"chassis":250,&"coal":1,&"part":2,&"magnet":1,&"rubber":2,&"bearing":2,&"electronics":1,&"fuel":5,&"timber":4,&"fe_dust":3,&"cu_dust":3}[key]
 
 
 func burden():

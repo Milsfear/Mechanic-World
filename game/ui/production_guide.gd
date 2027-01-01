@@ -9,10 +9,12 @@ const BLUE = Color("82d9fa")
 const COPPER = Color("ffad75")
 const GREEN = Color("89ebbc")
 const POS = {
-	K.MINE:Vector2(24,240), K.SMELTER:Vector2(244,240), K.PRESS:Vector2(464,240),
-	K.FRAME:Vector2(684,146), K.MOTOR:Vector2(684,240), K.AUTO:Vector2(904,240),
-	K.COPPER_MINE:Vector2(24,334), K.COPPER_FURNACE:Vector2(244,334),
-	K.DRAWBENCH:Vector2(464,334), K.WINDER:Vector2(684,334)
+	K.SAND:Vector2(464,148), K.GLASS:Vector2(904,148),
+	K.MINE:Vector2(24,216), K.SMELTER:Vector2(244,216), K.PRESS:Vector2(464,216),
+	K.FRAME:Vector2(684,148), K.MOTOR:Vector2(684,216), K.AUTO:Vector2(904,216),
+	K.COPPER_MINE:Vector2(24,284), K.COPPER_FURNACE:Vector2(244,284),
+	K.DRAWBENCH:Vector2(464,284), K.WINDER:Vector2(684,284),
+	K.SAW:Vector2(24,352), K.RUBBER:Vector2(244,352), K.WHEEL:Vector2(904,352)
 }
 var host
 var target := 1
@@ -83,9 +85,9 @@ func setup(transport):
 		recipes[kind] = recipe
 		producer[recipe.output] = kind
 		var at = POS[kind]
-		var b = action("",at.x,at.y,184,68,inspect.bind(kind))
+		var b = action("",at.x,at.y,184,57,inspect.bind(kind))
 		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size",15)
+		b.add_theme_font_size_override("font_size",14)
 		cards[kind] = b
 	details = label_at(40,422,1030,94,16,Color("e2f3ff"))
 	final_step = label_at(24,521,1064,60,16,GOLD)
@@ -130,7 +132,7 @@ func select(index):
 			arrows.append([producer[ingredient],kind])
 	summary.text = "На 1 шт.   •   Уровень I     |     Железная руда ×%d     Медная руда ×%d     |     %d кВт     •     Ленты ×%d" % [counts[K.MINE],counts[K.COPPER_MINE],power+arrows.size(),arrows.size()]
 	if index==0:
-		final_step.text = "Автозавод собирает автомобиль автоматически за 10 с. Подайте шасси и мотор по двум лентам."
+		final_step.text = "Автозавод   •   1 шасси + 1 мотор + 4 колеса + 1 лобовое стекло   →   1 автомобиль за 16 с.\nПесок ×3   •   Брёвна ×4   |   Подведите четыре ленты. Все колёса идут по одной ленте."
 	else:
 		var names := PackedStringArray()
 		for item in parts:
@@ -145,7 +147,7 @@ func inspect(kind):
 		cards[k].set_pressed_no_signal(k==kind)
 	var spec = Factory.CATALOG[kind]
 	var p = recipes[kind]
-	var needs = p.input_label() if p.recipe else "жила нужной руды"
+	var needs = p.input_label() if p.recipe else {K.SAW:"деревья в радиусе 10 м",K.SAND:"светлый песок на берегу"}.get(kind,"жила нужной руды")
 	var outputs := PackedStringArray()
 	for pair in arrows:
 		if pair[0]==kind:
@@ -167,9 +169,11 @@ func ship():
 
 
 func tint(kind) -> Color:
-	if kind in [K.MOTOR,K.AUTO,K.FRAME]:
+	if kind in [K.SAND,K.GLASS]:
+		return GOLD
+	if kind in [K.MOTOR,K.AUTO,K.FRAME,K.SAW,K.RUBBER,K.WHEEL]:
 		return GREEN
-	return COPPER if POS[kind].y==334 else BLUE
+	return COPPER if POS[kind].y==284 else BLUE
 
 
 func arrow(points: PackedVector2Array, color: Color):
@@ -191,15 +195,26 @@ func _draw():
 			if i<2:
 				arrow([at+Vector2(327,43),at+Vector2(366,43)],BLUE)
 		return
-	draw_string(get_theme_default_font(),Vector2(26,174),"Стрелка — отдельная лента. Нажмите на здание, чтобы увидеть рецепт.",0,-1,16,Color("c2dfe9"))
+	draw_string(get_theme_default_font(),Vector2(26,169),"Нажмите на цех для рецепта.",0,-1,16,Color("c2dfe9"))
 	for pair in arrows:
 		var a = POS[pair[0]]
 		var b = POS[pair[1]]
-		var start = a+Vector2(186,34)
-		var end = b+Vector2(-3,34)
+		var start = a+Vector2(186,28)
+		var end = b+Vector2(-3,28)
 		var color = tint(pair[0])
-		if a.x==b.x:
-			arrow([a+Vector2(92,-2),b+Vector2(92,70)],color)
+		if pair[0]==K.SAND:
+			arrow([start,start+Vector2(10,0),Vector2(start.x+10,143),Vector2(end.x-10,143),Vector2(end.x-10,end.y),end],color)
+		elif pair[0]==K.SMELTER and pair[1]==K.WHEEL:
+			arrow([start,start+Vector2(18,0),Vector2(start.x+18,347),Vector2(874,347),Vector2(874,end.y-12),end-Vector2(0,12)],color)
+		elif pair[0]==K.RUBBER:
+			arrow([start,end+Vector2(0,10)],color)
+		elif pair[0]==K.MOTOR:
+			arrow([start,end+Vector2(0,12)],color)
+		elif a.x==b.x:
+			if a.y<b.y:
+				arrow([a+Vector2(92,57),b+Vector2(92,-1)],color)
+			else:
+				arrow([a+Vector2(92,-1),b+Vector2(92,58)],color)
 		elif a.y==b.y:
 			arrow([start,end],color)
 		elif pair[1]==K.FRAME:

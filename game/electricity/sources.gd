@@ -50,10 +50,10 @@ static func wind(site):
 
 static func water(site):
 	for side in [-1,1]:
-		site.box(Vector3(0,0.32,side*1.52),Vector3(4,0.64,0.86),site.STEEL)
-		site.box(Vector3(0,1.01,side*1.41),Vector3(0.52,1.16,0.46),WOOD)
-	site.box(Vector3(0,1.39,1.46),Vector3(1.36,1.08,0.95),BLUE)
-	S.taper(site,Vector3(0,1.54,0),0.18,0.18,3.5,DARK).rotation.x = PI/2
+		site.box(Vector3(0,0.32,side*2.28),Vector3(4,0.64,0.86),site.STEEL)
+		site.box(Vector3(0,1.01,side*2.115),Vector3(0.52,1.16,0.46),WOOD)
+	site.box(Vector3(0,1.39,2.19),Vector3(1.36,1.08,0.95),BLUE)
+	S.taper(site,Vector3(0,1.54,0),0.18,0.18,5.25,DARK).rotation.x = PI/2
 	var wheel := Node3D.new()
 	site.add_child(wheel)
 	wheel.position.y = 1.54
@@ -61,8 +61,8 @@ static func water(site):
 		var spoke := Node3D.new()
 		wheel.add_child(spoke)
 		spoke.rotation.z = TAU*i/12
-		S.box(spoke,Vector3(0,1.33,0),Vector3(0.16,0.42,1.72),WOOD)
-		for z in [-0.8,0.8]:
+		S.box(spoke,Vector3(0,1.33,0),Vector3(0.16,0.42,2.58),WOOD)
+		for z in [-1.2,1.2]:
 			S.box(spoke,Vector3(0,1.21,z),Vector3(0.69,0.15,0.14),GOLD)
 			if i%2==0:
 				S.box(spoke,Vector3(0,0.62,z),Vector3(0.14,1.24,0.13),WOOD)
@@ -78,8 +78,8 @@ static func upgrade_water(site,rank):
 		site.add_child(frame)
 		for side in [-1,1]:
 			if i==2:
-				S.box(frame,Vector3(1.43*side,1.2,1.48),Vector3(0.84,1.9,0.83),BLUE)
-				S.box(frame,Vector3(1.43*side,2.17,1.48),Vector3(0.96,0.14,0.97),WHITE)
+				S.box(frame,Vector3(1.43*side,1.2,2.22),Vector3(0.84,1.9,0.83),BLUE)
+				S.box(frame,Vector3(1.43*side,2.17,2.22),Vector3(0.96,0.14,0.97),WHITE)
 			else:
-				S.box(frame,Vector3(1.77*side,1.75,-1.47),Vector3(0.46,3.4,0.93),site.STEEL)
-				S.box(frame,Vector3(0.99*side,3.65,0),Vector3(1.98,0.21,3.8),BLUE)
+				S.box(frame,Vector3(1.77*side,1.75,-2.205),Vector3(0.46,3.4,0.93),site.STEEL)
+				S.box(frame,Vector3(0.99*side,3.65,0),Vector3(1.98,0.21,5.7),BLUE)

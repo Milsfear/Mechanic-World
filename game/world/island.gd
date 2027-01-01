@@ -1,6 +1,5 @@
 extends Node3D
 
-signal deposit_restored
 
 const Shapes = preload("res://game/world/shapes.gd")
 const Deposit = preload("res://game/world/deposit.gd")
@@ -14,18 +13,22 @@ var water_material: ShaderMaterial
 var fiber_start := -1
 var legacy_count := 0
 var placements: Array[Dictionary] = []
-const REGROW_SECONDS = 180.0
-const HOME_TREES = [Vector2(169,8),Vector2(171,4),Vector2(128,8),Vector2(135,-9),Vector2(142,12),Vector2(153,-11),Vector2(158,7),Vector2(119,-10)]
+const HOME_TREES = [Vector2(157,5),Vector2(145,15),Vector2(128,8),Vector2(135,-9),Vector2(142,12),Vector2(153,-11),Vector2(158,7),Vector2(119,-10)]
 const EXTRA_ROCKS = [Vector2(125,-7),Vector2(132,10),Vector2(140,-6),Vector2(155,11)]
 var home_tree_start := -1
-var regrowth := {}
-var retry_clock := 0.0
+
+const STREAM_HALF_WIDTH := 2.025
 const STREAM_Z := -12.4
 const STREAM_FOCUS := Vector3(149,2,STREAM_Z)
 
 
 func stream_z(x: float) -> float:
-	return STREAM_Z-1.08+1.08*cos((x-150)*0.22)
+	var turn := smoothstep(0,100,120-x)
+	return STREAM_Z-1.08+1.08*cos((x-150)*0.22)+turn*(-26.0+4.4*sin(x*0.056))
+
+
+func on_stream(x:float) -> bool:
+	return x<178 and elevation(Vector2(x,stream_z(x)))>=1.9
 
 
 func stream():
@@ -33,23 +36,23 @@ func stream():
 	random.seed = 702
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z0 := stream_z(123)
-	for i in 62:
-		var x = 123+i
+	for x in range(-218,185):
 		var z = stream_z(x)
-		var y = 2.15-maxf(0,x-180)*0.6
+		var y := elevation(Vector2(x,z))+0.15
+		if y<0.0:
+			continue
 		for corner in [Vector2(0,-1),Vector2(1,-1),Vector2(0,1),Vector2(0,1),Vector2(1,-1),Vector2(1,1)]:
 			var px = x+corner.x
 			mesh.set_uv(Vector2(px,corner.y))
-			mesh.add_vertex(Vector3(px,2.15-maxf(0,px-180)*0.6,stream_z(px)+corner.y*1.35))
+			mesh.add_vertex(Vector3(px,elevation(Vector2(px,stream_z(px)))+0.15,stream_z(px)+corner.y*STREAM_HALF_WIDTH))
 		for side in [-1,1]:
-			var bank = Vector3(x,y-0.09,z+side*1.32)
+			var bank = Vector3(x,y-0.09,z+side*STREAM_HALF_WIDTH)
 			var rock = Shapes.taper(self,bank,0.84,0.52,random.randf_range(0.18,0.51),Color("838578").darkened(random.randf_range(0,0.27)))
 			rock.scale = Vector3(1,1,random.randf_range(0.47,0.88))
 			rock.rotation.y = random.randf_range(-0.25,0.25)
-			if x>180:
-				rock.rotation.z = -0.54
-			elif random.randf()<0.34:
+			if y<2.1:
+				rock.rotation.z = 0.54 if x<0 else -0.54
+			elif not on_sand(bank) and random.randf()<0.16:
 				for j in 3:
 					var stalk = Shapes.taper(self,bank+Vector3(j*0.17,0.22,side*0.36),0.09,0.016,random.randf_range(0.63,1.14),Color("709535"))
 					stalk.rotation.z = (j-1)*0.32
@@ -61,10 +64,6 @@ func stream():
 	surface.material_override = material
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)
-	Shapes.taper(self,Vector3(123,2.04,z0),2.1,2.1,0.19,Color("369fc1"))
-	for i in 8:
-		var a = (i-3.5)*0.54
-		Shapes.taper(self,Vector3(123-2*cos(a),2.25,z0+2*sin(a)),0.9,0.42,1.3+cos(a),Color("7a938c"))
 
 
 func _ready() -> void:
@@ -85,18 +84,31 @@ func _ready() -> void:
 	legacy_count = placements.size()
 	more_resources()
 	fiber_start = placements.size()
-	var patches := [Vector2(169,13),Vector2(165,14),Vector2(161,14),Vector2(164,2),Vector2(158,7),Vector2(154,12)]
+	var patches := [Vector2(149,13),Vector2(155,9),Vector2(145,4),Vector2(152,-3),Vector2(139,12),Vector2(137,-5)]
 	for region_id in 3:
 		for i in 12:
-			patches.append(CENTERS[region_id]+Vector2.from_angle(i*TAU/12)*24)
+			var p: Vector2 = CENTERS[region_id]+Vector2.from_angle(i*TAU/12)*24
+			if region_id==0 and absf(p.y-stream_z(p.x))<4:
+				p.y+=7
+			patches.append(p)
+	var fiber_sites: Array[Vector2] = []
 	for p in patches:
 		var id := region(Vector3(p.x,0,p.y))
-		placements.append({"at":Vector3(p.x,elevation(p),p.y),"size":1.0,"region":id})
+		var at := Vector3(p.x,elevation(p),p.y)
+		if id==0 and (on_sand(at) or p.distance_to(Vector2(175.5,8))<9.0 or fiber_sites.any(func(other): return p.distance_to(other)<4)):
+			for j in 40:
+				var candidate = Vector2(158,0)+Vector2.from_angle(j*2.4)*(6+0.4*j)
+				var spot = Vector3(candidate.x,elevation(candidate),candidate.y)
+				if candidate.x<155 and not on_sand(spot) and absf(candidate.y-stream_z(candidate.x))>3 and not fiber_sites.any(func(other): return candidate.distance_to(other)<4):
+					at = spot
+					break
+		fiber_sites.append(Vector2(at.x,at.z))
+		placements.append({"at":at,"size":1.0,"region":id})
 	home_tree_start = placements.size()
 	for i in range(fiber_start,home_tree_start):
 		if placements[i].region==0:
 			spawn_deposit(i)
-	# Append after the old slots to keep every pre-existing save index stable.
+	# Retired entries preserve the deposit indices of older worlds.
 	for pos in HOME_TREES + EXTRA_ROCKS:
 		placements.append({"at":Vector3(pos.x,elevation(pos)-0.12,pos.y),"size":0.95,"region":0})
 		spawn_deposit(placements.size()-1)
@@ -133,9 +145,9 @@ func more_resources():
 			placements.append({"at":Vector3(p.x,elevation(p)-0.12,p.y),"size":random.randf_range(0.9,1.3),"region":i})
 			if i==0:
 				spawn_deposit(placements.size()-1)
-	for p in [Vector3(167,1.88,5),Vector3(167,1.88,10),Vector3(161,1.88,5),Vector3(161,1.88,10)]:
+	# Retired house slots remain in the save index only.
+	for p in [Vector3(129,1.88,16),Vector3(145,1.88,16),Vector3(161,1.88,5),Vector3(161,1.88,10)]:
 		placements.append({"at":p,"size":1.0,"region":0})
-		spawn_deposit(placements.size()-1)
 
 
 func open_island(id: int, populate_now: bool):
@@ -153,6 +165,19 @@ func open_island(id: int, populate_now: bool):
 	return root
 
 
+# The terrain mesh paints rings 44 through 49 with pale sand.
+func on_sand(at: Vector3) -> bool:
+	var point := Vector2(at.x,at.z)
+	var id := region(at)
+	var offset: Vector2 = point-CENTERS[id]
+	var radius := coast(offset.angle()) if id==0 else 50.0
+	if id==0 and offset.normalized().x>0.98:
+		var direction := offset.normalized()
+		radius = lerpf(radius,183/direction.x,1-smoothstep(0.09,0.19,absf(direction.y)))
+	var ratio := offset.length()/radius
+	return ratio>=0.86 and ratio<0.98 and elevation(point)>0.35
+
+
 func elevation(p: Vector2) -> float:
 	if p.x>238:
 		var local: Vector2 = p-CENTERS[1 if p.y<0 else 2]
@@ -162,7 +187,10 @@ func elevation(p: Vector2) -> float:
 	var y := 2.0 + hills * smoothstep(0.38,0.72,r)*(1.0-smoothstep(0.72,0.91,r))-24.0*maxf(0,r-0.917)
 	# Straight, level logistics corridor, with a slope only beyond the pier.
 	var weight := smoothstep(72,100,p.x)*(1.0-smoothstep(15,35,absf(p.y)))
-	return lerpf(y,2.0-maxf(0,p.x-180)*0.6,weight)
+	var ground := lerpf(y,2.0-maxf(0,p.x-180)*0.6,weight)
+	# Flatten the banks through the hills and let the channel slope into the sea.
+	var bank := 1.0-smoothstep(5.5,12.0,absf(p.y-stream_z(p.x)))
+	return lerpf(ground,minf(ground,2.0),bank)
 
 
 func terrain(id:=0, parent: Node3D=self) -> void:
@@ -245,60 +273,17 @@ func is_rock(index):
 	return index%3==1 and (home_tree_start<0 or index<home_tree_start)
 
 
-func is_renewable(index):
-	return index>=0 and index<placements.size() and not is_rock(index) and (index<fiber_start or index>=home_tree_start)
+# Keep reserved slots so an old save never shifts the IDs of rocks or island resources.
+func reserved(index: int) -> bool:
+	return (index>=fiber_start-4 and index<fiber_start) or (index>=home_tree_start+2 and index<home_tree_start+HOME_TREES.size())
 
 
-func schedule_regrowth(index):
-	if is_renewable(index):
-		regrowth[index] = REGROW_SECONDS
-
-
-func load_regrowth(pending,existing,opened):
-	regrowth.clear()
-	retry_clock = 0.0
-	var alive = {}
-	for index in existing:
-		alive[index] = true
-	for index in placements.size():
-		if not is_renewable(index) or alive.has(index) or placements[index].get("region",0)>opened:
-			continue
-		# Older saves have no timers. Newly introduced trees use the same occupancy check.
-		regrowth[index] = pending.get(index,0.0 if index>=home_tree_start else REGROW_SECONDS)
-
-
-func free_for_regrowth(index):
-	var spot = placements[index]
-	var location: Vector3 = spot.at
-	var circle := CylinderShape3D.new()
-	circle.radius = (1.3 if is_rock(index) else 0.85)*spot.size
-	circle.height = 3.0
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = circle
-	query.transform = Transform3D(Basis.IDENTITY,location+Vector3.UP*1.35)
-	# Ignore terrain only. Include buildings under construction, conveyors and people.
-	query.collision_mask = 0xfffffffd
-	query.collide_with_areas = true
-	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
-
-
-func _physics_process(delta):
-	if regrowth.is_empty():
+func spawn_deposit(index: int, remaining := 0) -> void:
+	if home_tree_start>=0 and reserved(index):
 		return
-	retry_clock += delta
-	if retry_clock<1.0:
+	var spot: Vector3 = placements[index].at
+	if placements[index].get("region",0)==0 and absf(spot.z-stream_z(spot.x))<3.0:
 		return
-	var step = retry_clock
-	retry_clock = 0.0
-	for index in regrowth.keys():
-		regrowth[index] = maxf(0,regrowth[index]-step)
-		if regrowth[index]==0 and free_for_regrowth(index):
-			regrowth.erase(index)
-			spawn_deposit(index,0,true)
-			deposit_restored.emit()
-
-
-func spawn_deposit(index: int, remaining := 0, growing := false) -> void:
 	var item := Deposit.new()
 	item.position = placements[index].at
 	item.set_meta("index",index)
@@ -313,9 +298,6 @@ func spawn_deposit(index: int, remaining := 0, growing := false) -> void:
 		item.amount = 5 if item.kind == &"wood" else 8
 	if remaining:
 		item.amount = remaining
-	if growing:
-		item.scale = Vector3.ONE*0.15
-		item.create_tween().tween_property(item,"scale",Vector3.ONE,60.0).set_trans(Tween.TRANS_SINE)
 
 
 # All grass blades share one mesh and have no collision.
@@ -325,7 +307,7 @@ func grass() -> void:
 	for i in 1800:
 		var a := rng.randf_range(0, TAU)
 		var p := Vector2.from_angle(a)*sqrt(rng.randf())*coast(a)*0.81
-		if p.length() < 1.5:
+		if p.length() < 1.5 or p.distance_to(Vector2(148,8))<2.8 or (p.x>85 and absf(p.y)<14) or absf(p.y-stream_z(p.x))<3.0:
 			continue
 		var base := Vector3(p.x,elevation(p)-0.07,p.y)
 		for j in 5:

@@ -44,6 +44,7 @@ const PRICES = {
 	&"wood":3,&"stone":4,&"fiber":1,&"ore":4,&"copper_ore":5,&"coal":5,
 	&"ingot":18,&"copper":21,&"part":10,&"gear":24,&"wire":12,&"coil":28,
 	&"magnet":7,&"rubber":4,&"bearing":9,&"electronics":16,&"fuel":6,
+	&"sand":3,&"glass":18,&"wheel":26,
 	&"chassis":70,&"motor":85,&"car":220}
 const OLD_REQUIREMENTS = {
 	3:{&"part":&"ingot"}, 5:{&"bearing":&"coil",&"rubber":&"wire"},
@@ -499,19 +500,29 @@ func set_export(key):
 
 
 func tick(delta):
-	if export_key==&"" or not t.order.is_empty():
+	if export_key==&"":
+		return
+	var waiting = not t.order.is_empty()
+	if waiting and (t.order.get("small",false) or t.order.has("depart") or t.order.left>0):
 		return
 	var dock = t.port()
 	if not dock:
 		if not t.port(0,true):
 			export_key = &""
 		return
+	if waiting and dock.processor.capacity-dock.processor.total()>=t.order.count:
+		return
 	elapsed += delta
 	if elapsed>=5:
 		elapsed = 0
 		if dock.available(export_key)>5:
 			dock.processor.stock[export_key] -= 1
-			dispatch({export_key:1})
+			if waiting:
+				# Exchange cargo at the berth while the incoming shipment waits for room.
+				t.inv.add(&"credits",PRICES[export_key])
+				t.hud.notify_player("Автопродажа   •   %s +%d $" % [title(export_key),PRICES[export_key]])
+			else:
+				dispatch({export_key:1})
 
 
 func snapshot():

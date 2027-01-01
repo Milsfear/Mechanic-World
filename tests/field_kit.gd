@@ -24,6 +24,7 @@ func run():
 	var inv = t.inv
 	await approach(t.harbor.HOME.x,10.4)
 	kit.take()
+	t.sack = true
 	check(kit.owned and kit.valid({}) and inv.gathered.wood==0,"Free starter kit")
 	inv.collect(&"wood",15)
 	inv.collect(&"stone",9)
@@ -81,6 +82,7 @@ func run():
 	var invalid = kit.snapshot()
 	invalid.cargo.ore = 21
 	check(not kit.valid(invalid),"Reject overweight")
+	p.tool_levels.pick=2
 	await approach(148,9)
 	check(p.tools and not kit.powered(p.target) and p.yield_count()==2,"Pickaxe outside range")
 	await approach(148,-7)
@@ -102,14 +104,14 @@ func run():
 	kit.move_item(&"ore",true,store)
 	check(kit.mass()==120 and store.available(&"ore")==5,"Load to limit")
 	kit.move_item(&"ore",false,null)
-	check(t.burden()==12 and kit.mass()==108,"Respect personal limit")
+	check(t.burden()==30 and kit.mass()==90,"Respect personal limit")
 	t.close()
 	await approach(t.harbor.HOME.x,10.4)
 	kit.cart.position = p.position
 	t.unload()
 	check(t.chest.get(&"ore")==20 and kit.mass()==0,"Unload all")
 	t.close()
-	await approach(167,10)
+	await approach(157,5)
 	kit.cart.position = p.position+Vector3.RIGHT*2
 	kit.handle(KEY_Z)
 	kit.installed().position = p.position+Vector3.RIGHT*5

@@ -29,15 +29,15 @@ func run():
 	t.take_tools()
 	t.close()
 	check(p.tools and t.carry_limit()==15,"Free toolkit")
-	for x in [169,165,161]:
-		await approach(x,14)
+	for point in [Vector2(149,13),Vector2(155,9),Vector2(145,4)]:
+		await approach(point.x,point.y)
 		check(p.target and p.target.kind==&"fiber","Find tall grass")
 		await interact()
 		for i in 52: await physics_frame
 	check(inv.counts.fiber==15,"Gather fiber")
 	var tree: Node3D
 	for d in get_nodes_in_group("deposits"):
-		if d.kind==&"wood" and d.position.x>160 and d.position.z>0 and d.position.z<12:
+		if d.kind==&"wood" and d.position.x>155 and d.position.z>0 and d.position.z<12:
 			tree=d
 			break
 	await approach(tree.position.x-1,tree.position.z)
@@ -47,6 +47,8 @@ func run():
 	check(inv.counts.wood>=2,"Wood")
 	await approach(173,10.4)
 	await interact()
+	t.unload()
+	t.craft_menu()
 	await photo("workbench")
 	t.sew()
 	check(not paused and t.sewing>0 and inv.counts.fiber==0,"Craft started")
@@ -55,20 +57,34 @@ func run():
 		return
 	check(saves.save_game() and saves.load_game(),"Resume crafting")
 	for i in 610: await physics_frame
+	check(t.hud.toast.text.begins_with("Мешок готов"), "Sack notification")
 	check(t.sack and not t.backpack and t.carry_limit()==30,"Sack")
 	t.inv.add(&"fiber",15)
 	t.inv.add(&"wood",2)
 	t.sew()
 	for i in 610: await physics_frame
+	check(t.hud.toast.text.begins_with("Рюкзак готов"), "Backpack notification")
 	check(t.backpack and t.carry_limit()==45 and p.get_node("Mechanic").backpack.visible,"Backpack")
 	t.unload()
 	t.close()
+	await approach(148,9)
+	await interact()
+	check(not p.working and p.yield_count()==0,"Copper locked at pick I")
 	await approach(148,-7)
 	await interact()
 	check(p.working and p.get_node("Mechanic").pick.visible,"Pick animation")
 	await photo("mining")
 	for i in 245: await physics_frame
 	check(t.pack.get(&"ore")==2,"Iron")
+	t.inv.add(&"wood",2)
+	t.inv.add(&"fiber",2)
+	t.forge.improve_tool("pick",1)
+	check(p.tool_levels.pick==1,"Pick needs iron")
+	t.player.position=t.harbor.HOME+Vector3(0,0,2.4)
+	t.chest.ingot=1
+	t.forge.improve_tool("pick",1)
+	t.close()
+	check(p.tool_levels.pick==2,"Iron unlocks pick II")
 	await approach(148,9)
 	await interact()
 	for i in 245: await physics_frame
@@ -97,7 +113,7 @@ func run():
 	p.tools=false
 	await interact()
 	for i in 245: await physics_frame
-	check(t.pack.get(&"ore")==1,"Bare hands")
+	check(not t.pack.has(&"ore") and not p.working,"No ore by hand")
 	t.pack.ore=floori(t.carry_limit()/t.weight(&"ore"))
 	p.tools=true
 	check(p.yield_count()==0,"No room")
@@ -117,14 +133,19 @@ func run():
 	mine.free()
 	await frames()
 	check(p.target and p.target.kind==&"ore","Reopen vein after removal")
-	await approach(167,5)
+	await approach(145,16)
 	var resource=p.target
 	var key=resource.kind
 	var initial=resource.amount
 	p.tools=false
 	await interact()
 	for i in 102: await physics_frame
-	check(resource.amount==initial-1,"Partial hand harvest")
+	check(resource.amount==initial,"No logging by hand")
+	p.tools=true
+	inv.collect(&"stone",14)
+	await interact()
+	for i in 102: await physics_frame
+	check(resource.amount==initial-1,"Partial harvest with axe")
 	check(saves.save_game() and saves.load_game(),"Save partial deposit")
 	check(p.target and p.target.amount==initial-1 and inv.carried.get(key)==1,"Restore partial deposit and load")
 	print("Fieldwork failures: ",failures)

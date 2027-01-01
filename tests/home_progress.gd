@@ -22,6 +22,7 @@ func run():
 	t.craft_menu()
 	check(not t.column.get_children().any(func(row): return row is Button and row.text.contains("Топор")),"No tools until chest")
 	t.take_tools()
+	t.sack=true
 	t.craft_menu()
 	check(p.tools and t.kit.owned,"Chest kit")
 	var wood = deposit(land.home_tree_start)
@@ -46,7 +47,7 @@ func run():
 	t.kit.cart.hide()
 	t.forge.improve_tool("axe",1)
 	t.forge.improve_tool("axe",1)
-	check(p.tool_levels.axe==2 and t.inv.counts.stone==4,"No stale double payment")
+	check(p.tool_levels.axe==2 and t.inv.counts.stone==6 and t.chest.ingot==4,"No stale double payment")
 	check(is_equal_approx(p.work_duration(wood,false),1.2) and is_equal_approx(p.work_duration(rock,false),1.6),"Independent axe")
 	t.forge.improve_tool("pick",1)
 	t.forge.improve_tool("pick",2)
@@ -67,26 +68,13 @@ func run():
 	var id = land.home_tree_start
 	wood.deplete()
 	rock.deplete()
-	check(land.regrowth.get(id)==180 and not land.regrowth.has(1),"Only trees regenerate")
 	await physics_frame
-	land._physics_process(65)
-	check(not deposit(id) and not deposit(1),"No instant respawn")
 	var old_world = saves.snapshot()
-	old_world.regrowth[1] = 90.0
-	check(saves.restore(old_world) and not land.regrowth.has(1),"Ignore obsolete rock cooldown")
-	check(saves.save_game() and saves.load_game(),"Save regrowth")
-	check(land.regrowth.has(id) and absf(land.regrowth[id]-115)<1.1 and p.tool_levels=={"axe":2,"pick":2},"Keep timers and tools")
-	var pos = land.placements[id].at
-	var blocker = site(K.STORE,pos.x,pos.z)
-	await frames()
-	land._physics_process(116)
-	check(not deposit(id) and not deposit(1),"Workshop blocks tree and stone stays depleted")
-	blocker.free()
-	await frames()
-	t.dirty = false
-	land._physics_process(1.1)
-	check(is_instance_valid(deposit(id)) and deposit(id).amount==5,"Tree returns when unblocked")
-	check(t.dirty,"Regrowth invalidates roads")
+	old_world.regrowth[id] = 90.0
+	check(saves.restore(old_world),"Accept obsolete growth timers")
+	check(saves.save_game() and saves.load_game(),"Save depletion")
+	check(not deposit(id) and not deposit(1) and p.tool_levels=={"axe":2,"pick":2},"Keep depleted resources and tools")
+	check(saves.snapshot().regrowth.is_empty(),"Discard old timers")
 	var snapshot = saves.snapshot()
 	var broken = snapshot.duplicate(true)
 	broken.player = Vector3(30,3,20)

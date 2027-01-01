@@ -3,6 +3,9 @@ extends RefCounted
 const Factory = preload("res://game/building/factory.gd")
 const Parts = preload("res://game/ui/component_icons.gd")
 const DRAWINGS = {
+	"sand": '<path fill="#e1a451" d="M1 37L15 14L27 8L47 36L25 44Z"/><path fill="#ffe49a" d="M1 37L15 14L27 8L20 30Z"/><path fill="#a66431" d="M23 27h4v4h-4zM32 32h4v4h-4zM12 30h3v3h-3z"/>',
+	"glass": '<path fill="#65cde8" stroke="#15415b" stroke-width="4" d="M3 38L10 11Q24 6 38 11L45 38Q24 32 3 38Z"/><path fill="#dffaff" d="M9 29L23 12H29L12 32ZM19 30L34 13L35 17L23 30Z"/>',
+	"wheel": '<circle cx="24" cy="24" r="22" fill="#192937"/><circle cx="24" cy="24" r="18" stroke="#566979" stroke-width="4" stroke-dasharray="3 4"/><circle cx="24" cy="24" r="12" fill="#cbdee5"/><path stroke="#334d5a" stroke-width="5" d="M24 15V33M15 24H33"/><circle cx="24" cy="24" r="4" fill="#ffb448"/>',
 	"all_stock": '<path fill="#f3b35a" d="M2 14L13 9L24 14L13 20ZM2 17L12 23V34L2 28ZM15 23L24 17V29L15 34Z"/><path fill="#83d8ca" d="M23 27L34 21L46 27L34 33ZM23 30L33 36V46L23 40ZM36 36L46 30V40L36 46Z"/><path fill="#bce777" d="M21 5L32 0L43 5L32 11ZM21 8L31 14V21L21 16ZM34 14L43 8V17L34 21Z"/>',
 	"moneybag": '<path fill="#f8c56d" d="M14 4L24 7L35 4L30 14Q50 34 39 42Q22 49 8 41Q0 30 18 14Z"/><path stroke="#885529" fill="none" stroke-width="3" d="M15 14H33M30 22H21Q15 25 21 29H27Q33 33 27 36H17M24 18V40"/>',
 	"bolt_ring": '<circle cx="24" cy="24" r="21" fill="#173844" stroke="#ffce64" stroke-width="3"/><path fill="#ffce64" d="M24 7H34L26 21H36L16 42L21 27H13Z"/>',
@@ -45,6 +48,11 @@ static func art(key):
 		return cache[key]
 	if key is int:
 		var kind = Factory.Kind
+		match key:
+			kind.SAND: return art(&"sand")
+			kind.GLASS: return art(&"glass")
+			kind.RUBBER: return art(&"rubber")
+			kind.WHEEL: return art(&"wheel")
 		if key==kind.COAL_POWER or key==kind.CHARCOAL:
 			if not cache.has(key):
 				var station = key==kind.COAL_POWER

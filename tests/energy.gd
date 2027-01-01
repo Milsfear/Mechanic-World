@@ -9,6 +9,7 @@ func run():
 	var t = current_scene.get_node("Transport")
 	var g = current_scene.get_node("Grid")
 	t.harbor.intro(27)
+	t.sack = true
 	await frames()
 	t.inv.add(&"wood",40)
 	t.inv.add(&"stone",40)
@@ -35,6 +36,12 @@ func run():
 	builder.preview.position = Vector3(150,2,-12)
 	var reason = builder.validate_site()
 	check(reason=="" and is_equal_approx(builder.preview.position.z,t.land.STREAM_Z),"Stream snap "+reason)
+	for x in [-110.0,0.0,77.0]:
+		builder.preview.position = Vector3(x,2,t.land.stream_z(x))
+		var issue = builder.validate_site()
+		check(issue.is_empty(),"Wheel along river at %s %s" % [x,issue])
+	builder.preview.position = Vector3(150,2,-12)
+	builder.validate_site()
 	var wheel = builder.preview
 	wheel.show()
 	builder.commit()

@@ -185,9 +185,7 @@ func intro(delta):
 		sail((opening-10)/16)
 		if shot and opening>=EXIT_END:
 			reset_view()
-			manager.hud.notify_player("Дом [E]   •   Заберите динамо и инструменты")
-	if shot and (not pivot.top_level or pivot.panning or pivot.rotating):
-		shot = false
+
 
 
 func reset_view():

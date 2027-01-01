@@ -24,8 +24,8 @@ func run():
 		await frames()
 		check(g.target==i,"Switch target")
 		if i<3:
-			check(g.counts[K.MINE]==[8,10,4][i] and g.counts[K.COPPER_MINE]==[4,4,8][i],"Raw materials")
-			check(g.arrows.size()==[10,10,7][i],"Conveyors")
+			check(g.counts[K.MINE]==[16,18,4][i] and g.counts[K.COPPER_MINE]==[4,4,8][i],"Raw materials")
+			check(g.arrows.size()==[16,16,7][i],"Conveyors")
 			for k in g.counts:
 				g.cards[k].pressed.emit()
 				check(g.details.text.contains(Factory.CATALOG[k].title),"Inspect recipe")

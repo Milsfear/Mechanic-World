@@ -4,7 +4,7 @@ const Shapes = preload("res://game/world/shapes.gd")
 const Processor = preload("res://game/production/processor.gd")
 const Vehicle = preload("res://game/production/vehicle.gd")
 enum Kind { STATION, MINE, SMELTER, STORE, POLE, PRESS, BELT,
-	COPPER_MINE, COPPER_FURNACE, DRAWBENCH, WINDER, SILO, DEPOT, CORNER, FRAME, MOTOR, AUTO, PORT, GENERATOR, SOLAR, WIND, WATER, DRILL, SAW, CRUSHER, COPPER_CRUSHER, KILN, COPPER_KILN, DYNAMO, ORE_KILN, CU_ORE_KILN, CHARCOAL, COAL_POWER }
+	COPPER_MINE, COPPER_FURNACE, DRAWBENCH, WINDER, SILO, DEPOT, CORNER, FRAME, MOTOR, AUTO, PORT, GENERATOR, SOLAR, WIND, WATER, DRILL, SAW, CRUSHER, COPPER_CRUSHER, KILN, COPPER_KILN, DYNAMO, ORE_KILN, CU_ORE_KILN, CHARCOAL, COAL_POWER, SAND, GLASS, RUBBER, WHEEL }
 const CATALOG := [
 	{"title":"Электростанция", "kw":100, "size":Vector3(6,5,4), "cost":{&"credits":40, &"mount":1, &"turbine":1, &"circuit":1, &"radiator":1}},
 	{"title":"Железная шахта", "kw":-40, "size":Vector3(5,5,4), "cost":{&"credits":28, &"mount":1, &"bit":1, &"actuator":1, &"reducer":1}},
@@ -27,7 +27,7 @@ const CATALOG := [
 	{"title":"Генератор", "kw":50, "size":Vector3(3,3,4), "cost":{&"credits":12, &"axle":1, &"winding":1, &"circuit":1, &"starter":1}},
 	{"title":"Солнечная панель", "kw":30, "size":Vector3(5,3,4), "cost":{&"credits":20, &"cell":1, &"inverter":1, &"circuit":1}},
 	{"title":"Ветряк", "kw":50, "size":Vector3(5,8,4), "cost":{&"credits":28, &"blade":1, &"axle":1, &"winding":1}},
-	{"title":"Водяное колесо", "kw":8, "size":Vector3(4,4,4), "cost":{&"credits":5, &"wood":3, &"stone":1, &"fiber":2}},
+	{"title":"Водяное колесо", "kw":8, "size":Vector3(4,4,6), "cost":{&"credits":5, &"wood":3, &"stone":1, &"fiber":2}},
 	{"title":"Бур", "kw":-3, "size":Vector3(3,3.8,4), "cost":{&"credits":8, &"bit":1, &"fasteners":2}},
 	{"title":"Электропила", "kw":-3, "size":Vector3(3,2.6,4), "cost":{&"credits":8, &"actuator":1, &"fasteners":2}},
 	{"title":"Дробилка Fe", "kw":-4, "size":Vector3(3,3.2,4), "cost":{&"credits":10, &"axle":1, &"roller":1, &"fuse":1}},
@@ -39,6 +39,10 @@ const CATALOG := [
 	{"title":"Рудная печь Cu", "kw":-4, "size":Vector3(3,3.1,4), "cost":{&"credits":8, &"lining":1, &"fasteners":2}},
 	{"title":"Угольный цех","kw":-3,"size":Vector3(4,4,4),"cost":{&"credits":10,&"lining":2,&"fasteners":2}},
 	{"title":"Угольная станция","kw":75,"size":Vector3(6,5,4),"cost":{&"credits":34,&"mount":1,&"turbine":1,&"lining":2}},
+	{"title":"Карьер","kw":-15,"size":Vector3(4,4,4),"cost":{&"credits":22,&"mount":1,&"bit":1,&"roller":1},"unlock":3},
+	{"title":"Стеклопечь","kw":-50,"size":Vector3(4,4,4),"cost":{&"credits":36,&"lining":2,&"crucible":1,&"thermo":1},"unlock":3},
+	{"title":"Цех резины","kw":-20,"size":Vector3(4,4,4),"cost":{&"credits":26,&"mount":1,&"lining":1,&"reducer":1},"unlock":3},
+	{"title":"Колёсный цех","kw":-30,"size":Vector3(4,4,4),"cost":{&"credits":38,&"mount":1,&"hydraulic":1,&"servo":1},"unlock":3},
 ]
 const Small = preload("res://game/production/small_machines.gd")
 var tree_target: Node3D
@@ -116,6 +120,8 @@ var fans: Array[MeshInstance3D] = []
 var rollers: Array[MeshInstance3D] = []
 var carriage: Node3D
 var engine: Node3D
+var wheels: Node3D
+var windshield: Node3D
 var shell: Node3D
 var footprint := BoxShape3D.new()
 
@@ -199,6 +205,24 @@ func setup(index: int) -> void:
 		Kind.DRAWBENCH, Kind.WINDER: wire_machine()
 		Kind.SILO: silo()
 		Kind.FRAME, Kind.MOTOR: component_shop()
+		Kind.SAND:
+			mine()
+			Shapes.taper(self,Vector3(0,0.5,1.35),0.95,0.15,0.86,Color("f7ce79"))
+		Kind.GLASS:
+			smelter()
+			for i in 3:
+				box(Vector3(1.6,1.1,i*0.34),Vector3(0.1,1.9,1.4),Color("72e4f6")).rotation.z = -0.15
+		Kind.RUBBER:
+			box(Vector3(0,0.45,0),Vector3(3.9,0.9,3.8),DARK)
+			for x in [-0.88,0.88]:
+				Shapes.taper(self,Vector3(x,1.84,0),0.8,0.8,2.1,Color("27867a"))
+				Shapes.taper(self,Vector3(x,3,0),0.8,0.48,0.36,STEEL)
+				for y in [1.1,2.6]:
+					Shapes.taper(self,Vector3(x,y,0),0.84,0.84,0.16,AMBER)
+		Kind.WHEEL:
+			press()
+			for z in [-0.6,0.6]:
+				Vehicle.wheel(self,Vector3(1.6,0.72,z),0.55)
 		Kind.AUTO: assembly_line()
 		Kind.DEPOT:
 			warehouse()
@@ -237,8 +261,19 @@ static func production_recipe(kind: int, rich := true) -> Processor:
 		Kind.MOTOR:
 			result = Processor.new(&"gear",2,&"motor",6)
 			result.recipe[&"coil"] = 1
+		Kind.SAND:
+			result = Processor.new(&"",0,&"sand",3)
+		Kind.GLASS:
+			result = Processor.new(&"sand",3,&"glass",12)
+		Kind.RUBBER:
+			result = Processor.new(&"timber",1,&"rubber",5)
+		Kind.WHEEL:
+			result = Processor.new(&"rubber",1,&"wheel",5)
+			result.recipe[&"ingot"] = 1
 		Kind.AUTO:
-			result = Processor.new(&"chassis",1,&"car",10)
+			result = Processor.new(&"chassis",1,&"car",16)
+			result.recipe[&"wheel"] = 4
+			result.recipe[&"glass"] = 1
 			result.recipe[&"motor"] = 1
 		Kind.MINE, Kind.COPPER_MINE:
 			var copper := kind == Kind.COPPER_MINE
@@ -573,7 +608,9 @@ func _physics_process(delta: float) -> void:
 			carriage.visible = progress > 0
 			carriage.position.x = lerpf(-2.44,2.44,progress)
 			engine.visible = progress >= 0.3 and progress < 0.63
+			wheels.visible = progress >= 0.48
 			shell.visible = progress >= 0.63
+			windshield.visible = progress >= 0.84
 
 
 func saw_cycle(delta):
@@ -660,7 +697,7 @@ func component_shop() -> void:
 		var frame := Node3D.new()
 		add_child(frame)
 		frame.position = Vector3(0,1.56,0.25)
-		Vehicle.chassis(frame)
+		Vehicle.chassis(frame,false)
 		for x in [-1.6,1.6]:
 			box(Vector3(x,2.37,0.95),Vector3(0.24,1.5,0.38),AMBER)
 			box(Vector3(x,3.06,0),Vector3(0.28,0.26,2.2),AMBER)
@@ -691,11 +728,17 @@ func assembly_line() -> void:
 	add_child(carriage)
 	carriage.position.y = 1.08
 	carriage.scale = Vector3.ONE*0.78
-	Vehicle.chassis(carriage)
+	Vehicle.chassis(carriage,false)
+	wheels = Node3D.new()
+	carriage.add_child(wheels)
+	Vehicle.wheel_set(wheels)
+	windshield = Node3D.new()
+	carriage.add_child(windshield)
+	Vehicle.windshield(windshield)
 	engine = Node3D.new()
 	carriage.add_child(engine)
 	engine.position = Vector3(1.04,0.74,0)
 	Vehicle.motor(engine)
 	shell = Node3D.new()
 	carriage.add_child(shell)
-	Vehicle.body(shell)
+	Vehicle.body(shell,false)

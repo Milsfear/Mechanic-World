@@ -14,6 +14,7 @@ const ITEMS := {&"mount":"Монтажная рама", &"fasteners":"Крепё
 	&"robot":"Манипулятор",
 	&"ore":"Железная руда", &"ingot":"Железный слиток", &"gear":"Шестерни",
 	&"copper_ore":"Медная руда", &"copper":"Медный слиток", &"wire":"Проволока", &"coil":"Катушки",
+	&"sand":"Песок", &"glass":"Лобовое стекло", &"wheel":"Колесо",
 	&"chassis":"Шасси", &"motor":"Моторы", &"car":"Автомобили",
 	&"coal":"Уголь", &"part":"Детали",
 	&"magnet":"Магниты", &"rubber":"Резина", &"bearing":"Подшипники",
@@ -155,5 +156,8 @@ func description() -> String:
 		var parts := PackedStringArray()
 		for key in recipe:
 			parts.append("%s %d/%d" % [ITEMS[key],stock[key],recipe[key]])
-		text = "   +   ".join(parts) + "\n→   " + text
+		var inputs := "   +   ".join(parts)
+		if parts.size()==4:
+			inputs = "%s   +   %s\n%s   +   %s" % [parts[0],parts[1],parts[2],parts[3]]
+		text = inputs + "\n→   " + text
 	return "%s   ·   %.1f с%s\n%s" % [state,seconds,"   ×%d" % batch if batch>1 else "",text]

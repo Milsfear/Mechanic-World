@@ -8,6 +8,7 @@ func run():
 	saves.path = "res://build/test_supply.mws"
 	var t = current_scene.get_node("Transport")
 	t.harbor.intro(27)
+	t.sack = true
 	await frames()
 	var inv = t.inv
 	inv.add(&"credits",200)

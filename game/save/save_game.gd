@@ -116,7 +116,7 @@ func snapshot() -> Dictionary:
 		cables.append([sites.find(edge[0]),sites.find(edge[1])])
 	return {"transport":$"../Transport".snapshot(sites),"cables":cables,"spools":$"../Grid".spools,"version":VERSION, "player":player.position, "facing":player.get_node("Mechanic").rotation.y,
 		"inventory":inventory.counts.duplicate(), "learned":builder.learned,"level":builder.level, "buildings":records,
-		"belts":lines, "remaining":remaining,"amounts":amounts,"regrowth":island.regrowth.duplicate(), "free":pivot.top_level, "view":pivot.transform,
+		"belts":lines, "remaining":remaining,"amounts":amounts,"regrowth":{}, "free":pivot.top_level, "view":pivot.transform,
 		"pitch":pivot.arm.rotation.x, "distance":pivot.distance}
 
 
@@ -261,7 +261,7 @@ func stage_network(data: Dictionary, staged: Array) -> bool:
 			if not record.get("stock") is Dictionary:
 				return false
 			# Older saves predate automotive components and hand crafting.
-			for key in [&"chassis",&"motor",&"car",&"coal",&"part",&"magnet",&"rubber",&"bearing",&"electronics",&"fuel",&"timber",&"fe_dust",&"cu_dust"]:
+			for key in [&"sand",&"glass",&"wheel",&"chassis",&"motor",&"car",&"coal",&"part",&"magnet",&"rubber",&"bearing",&"electronics",&"fuel",&"timber",&"fe_dust",&"cu_dust"]:
 				if not record.stock.has(key):
 					record.stock[key] = 0
 			for component in inventory.COMPONENTS:
@@ -359,10 +359,10 @@ func restore(data: Dictionary) -> bool:
 			return false
 		live[index] = true
 	for index in pending:
-		if not index is int or index<0 or index>=island.placements.size() or (not island.is_renewable(index) and not island.is_rock(index)) or live.has(index):
+		if not index is int or index<0 or index>=island.placements.size() or (index>=island.fiber_start and index<island.home_tree_start) or live.has(index):
 			return false
 		var delay = pending[index]
-		if not (delay is float or delay is int) or not is_finite(delay) or delay<0 or delay>island.REGROW_SECONDS:
+		if not (delay is float or delay is int) or not is_finite(delay) or delay<0 or delay>180.0:
 			return false
 	for key in data.inventory:
 		if not (key is String or key is StringName):
@@ -406,7 +406,6 @@ func restore(data: Dictionary) -> bool:
 				island.spawn_deposit(i)
 				live[i] = true
 	player.position = data.player
-	island.load_regrowth(pending,live,data.get("transport",{}).get("islands",0))
 	player.velocity = Vector3.ZERO
 	player.get_node("Mechanic").rotation.y = data.facing
 	pivot.release_cursor()

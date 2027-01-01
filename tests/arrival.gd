@@ -65,14 +65,7 @@ func run():
 		prompt.canceled.emit()
 	t.close()
 	var world = current_scene.get_node("Island")
-	var tree = world.home_tree_start
-	var rock = tree+8
-	world.schedule_regrowth(rock)
-	check(not world.regrowth.has(rock),"Stone stays depleted")
-	world.spawn_deposit(tree,0,true)
-	var sapling = world.get_child(-1)
-	check(sapling.scale.x<0.2,"Sapling")
-	sapling.queue_free()
+	check(get_nodes_in_group("deposits").size()>0,"Finite starting stock")
 	check(not t.kit.handle(KEY_Z) and not t.kit.has_node("Dynamo"),"No legacy generator")
 	t.close()
 	t.inv.add(&"wood",5)

@@ -6,12 +6,12 @@ const Factory = preload("res://game/building/factory.gd")
 const K = Factory.Kind
 const C = Factory.CATALOG
 const TABS = ["Все","Энергия","Добыча","Переработка","Производство","Логистика","Хранение"]
-const GROUPS = [[],[K.DYNAMO,K.WATER,K.GENERATOR,K.SOLAR,K.WIND,K.COAL_POWER,K.STATION,K.POLE],[K.DRILL,K.SAW,K.MINE,K.COPPER_MINE],
-	[K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN,K.CRUSHER,K.COPPER_CRUSHER,K.KILN,K.COPPER_KILN,K.SMELTER,K.COPPER_FURNACE,K.DRAWBENCH,K.WINDER],
-	[K.PRESS,K.FRAME,K.MOTOR,K.AUTO],[K.BELT,K.CORNER,K.PORT],[K.SILO,K.STORE,K.DEPOT]]
+const GROUPS = [[],[K.DYNAMO,K.WATER,K.GENERATOR,K.SOLAR,K.WIND,K.COAL_POWER,K.STATION,K.POLE],[K.DRILL,K.SAW,K.SAND,K.MINE,K.COPPER_MINE],
+	[K.GLASS,K.RUBBER,K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN,K.CRUSHER,K.COPPER_CRUSHER,K.KILN,K.COPPER_KILN,K.SMELTER,K.COPPER_FURNACE,K.DRAWBENCH,K.WINDER],
+	[K.PRESS,K.FRAME,K.MOTOR,K.WHEEL,K.AUTO],[K.BELT,K.CORNER,K.PORT],[K.SILO,K.STORE,K.DEPOT]]
 const ORDER = [K.DYNAMO,K.WATER,K.GENERATOR,K.SOLAR,K.WIND,K.COAL_POWER,K.STATION,K.POLE,K.DRILL,K.SAW,K.ORE_KILN,K.CU_ORE_KILN,K.CRUSHER,K.COPPER_CRUSHER,K.KILN,K.COPPER_KILN,K.MINE,K.COPPER_MINE,K.SILO,K.SMELTER,
 	K.COPPER_FURNACE,K.DRAWBENCH,K.WINDER,K.PRESS,K.FRAME,K.MOTOR,
-	K.AUTO,K.BELT,K.CORNER,K.PORT,K.STORE,K.DEPOT]
+	K.SAND,K.GLASS,K.RUBBER,K.WHEEL,K.AUTO,K.BELT,K.CORNER,K.PORT,K.STORE,K.DEPOT]
 const SKILLS = ["","Волочение","Обмотка","Машиностроение"]
 const DESCRIPTIONS = {
 	K.DRILL:"Ставьте на руду. Подавайте её в рудную печь Fe или Cu через H либо лентой.",
@@ -40,7 +40,11 @@ const DESCRIPTIONS = {
 	K.PRESS:"Изготавливает шестерни для моторов и грузовиков.",
 	K.FRAME:"Собирает основу автомобиля из железных слитков.",
 	K.MOTOR:"Собирает моторы. Подведите шестерни и катушки по разным лентам.",
-	K.AUTO:"Собирает автомобили из шасси и моторов с двух конвейеров.",
+	K.SAND:"Ставьте на светлой полосе песка у моря. Песок можно отправить в печь грузовиком.",
+	K.GLASS:"Из трёх единиц песка делает лобовое стекло для автозавода.",
+	K.RUBBER:"Извлекает смолу из бревна и перерабатывает её в резину для шин. Подключите электропилу.",
+	K.WHEEL:"Формует шину из резины и ставит её на железный диск. На одну машину нужно 4 колеса.",
+	K.AUTO:"Шасси, мотор, 4 колеса и лобовое стекло. Подведите четыре ленты или доставьте детали транспортом.",
 	K.BELT:"1 кВт от опоры в радиусе середины ленты. Выберите источник и получателя.",
 	K.CORNER:"Меняет направление ленты. Входящая лента определяет вид груза.",
 	K.PORT:"Принимает корабли и заказы лавки. Установите у начала пирса.",
@@ -95,7 +99,7 @@ func setup(owner_hud, inventory, network):
 	for k in ORDER:
 		if k==K.DYNAMO:
 			art[k] = null
-		elif k in [K.COAL_POWER,K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN]:
+		elif k in [K.SAND,K.GLASS,K.RUBBER,K.WHEEL,K.COAL_POWER,K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN]:
 			art[k] = preload("res://game/ui/menu_art.gd").art(k)
 		else:
 			art[k] = load("res://assets/building_icons/"+K.keys()[k].to_lower()+".png")
@@ -165,9 +169,9 @@ func browse(i):
 		var b = cards[kind]
 		b.visible = (i==0 or kind in GROUPS[i]) and (kind!=K.DYNAMO or not locked(kind))
 		if b.visible:
-			b.size = Vector2(109,132) if i==0 else CELL
+			b.size = Vector2(109,111) if i==0 else CELL
 			var cols = 8 if i==0 else 6
-			b.position = Vector2(20+(115 if i==0 else 153)*(n%cols),70+(139 if i==0 else 187)*floori(float(n)/cols))
+			b.position = Vector2(20+(115 if i==0 else 153)*(n%cols),70+(116 if i==0 else 187)*floori(float(n)/cols))
 			n += 1
 	if not cards[selected].visible:
 		selected = K.WATER if i in [0,1] else GROUPS[i][0]
@@ -296,8 +300,8 @@ func paint_card(k):
 	var active = k==selected
 	var color := Color("244540") if active else Color("1a3039").lerp(Color("16272d"),at.y/540)
 	panel(b.get_rect(),color.lightened(0.06) if b.is_hovered() else color,13,Color("75b6b4") if active else Color.TRANSPARENT)
-	var dy := 44 if filter_index==0 else 0
-	preview(k,at+Vector2(b.size.x/2,52 if dy else 73),0.66 if dy else 0.94)
+	var dy := 65 if filter_index==0 else 0
+	preview(k,at+Vector2(b.size.x/2,41 if dy else 73),0.51 if dy else 0.94)
 	var badge = power(k)
 	var width = bold.get_string_size(badge,0,-1,11).x+14
 	panel(Rect2(at+Vector2(7,7),Vector2(width,19)),Color("0b1c21"),10)
@@ -306,7 +310,7 @@ func paint_card(k):
 		var p := at+Vector2(b.size.x-14,16)
 		page.draw_arc(p,4,PI,TAU,12,GOLD,2,true)
 		panel(Rect2(p-Vector2(6,0),Vector2(12,9)),GOLD,2)
-	text(C[k].title,at+Vector2(4,125-dy),b.size.x-8,14,WHITE,true)
+	text(C[k].title,at+Vector2(4,125-dy),b.size.x-8,12 if dy else 14,WHITE,true)
 	var items := 0
 	for key in C[k].cost:
 		if key!=&"credits":
@@ -355,7 +359,12 @@ func paint_details():
 	}.get(selected,"")
 	var recipe = Factory.production_recipe(selected)
 	if recipe:
-		stats = ("Цикл  %d с" % recipe.seconds) if recipe.recipe.is_empty() else "%s  •  %d с" % [recipe.input_label(),recipe.seconds]
+		if selected==K.WHEEL:
+			stats = "Резина + слиток Fe  •  5 с"
+		elif selected==K.AUTO:
+			stats = "Сборка  %d с" % recipe.seconds
+		else:
+			stats = ("Цикл  %d с" % recipe.seconds) if recipe.recipe.is_empty() else "%s  •  %d с" % [recipe.input_label(),recipe.seconds]
 	text(stats if selected in [K.SOLAR,K.WIND] else (power(selected)+"   •   "+stats if stats else power(selected)),Vector2(970,516),274,14,power_color(selected),true)
 	text("Цена   •",Vector2(970,552),133,15,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 	text("%d $" % spec.cost.credits,Vector2(1111,552),133,15,CASH,true,HORIZONTAL_ALIGNMENT_LEFT)

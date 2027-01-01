@@ -9,11 +9,14 @@ func run():
 	p = current_scene.get_node("Player")
 	t = current_scene.get_node("Transport")
 	t.harbor.intro(27)
+	t.sack = true
 	var inv = t.inv
 	var shop = t.trade
 	await approach(173,10.4)
 	inv.add(&"wood",10)
+	# Reserve 15 kg so the shop still has 15 kg of free space.
 	inv.add(&"stone",10)
+	t.pack[&"ingot"]=3
 	check(not inv.pay(Factory.CATALOG[K.PORT].cost) and inv.counts.wood==10,"No credit, no charge")
 	t.kit.cart.position = p.position+Vector3(1,0,0)
 	t.kit.cart.show()
@@ -36,9 +39,11 @@ func run():
 	t.unload()
 	check(t.inv.counts.wood==10 and t.burden()==0,"No duplication")
 	t.kit.cart.hide()
+	t.pack[&"ingot"]=3
 	t.take_basic(&"wood")
 	t.close()
-	check(inv.counts.wood==10 and t.burden()==14,"Withdraw home materials")
+	check(inv.counts.wood==10 and t.burden()==29,"Withdraw home materials")
+	t.pack.clear()
 	shop.sell(&"wood",1)
 	check(inv.counts.credits==0,"No remote hand sales")
 	await approach(177,-3)
@@ -95,7 +100,7 @@ func run():
 	check(t.harbor.received.visible and t.harbor.received.position==t.harbor.pallet,"Received container")
 	check(saves.save_game() and saves.load_game(),"Save on departure")
 	t.deliver(15)
-	t.pack[&"ore"] = 2
+	t.pack[&"ore"] = 4
 	t.pack[&"wire"] = 1
 	shop.pickup(&"fuel",false)
 	check(shop.pier.get(&"fuel")==1,"Carry limit")
@@ -156,6 +161,17 @@ func run():
 	check(dialog.refund.credits==6,"Credit refund preview")
 	dialog.accept()
 	check(inv.counts.credits==384 and t.burden()==0,"Credit refund without weight")
+	var port_stock = t.port().processor
+	port_stock.stock.fuel = port_stock.capacity
+	shop.buy(&"coil")
+	t.deliver(18)
+	for i in 4:
+		shop.tick(5)
+		check(port_stock.total()==port_stock.capacity-i-1,"Export only the missing space")
+	shop.tick(5)
+	t.deliver(4)
+	check(port_stock.stock.coil==4 and port_stock.total()==port_stock.capacity and inv.counts.credits==264,"Blocked delivery resumes with exact export payment")
+	t.deliver(15)
 	var old = saves.snapshot()
 	old.inventory.erase(&"credits")
 	old.transport.erase("trade")

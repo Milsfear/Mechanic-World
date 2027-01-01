@@ -62,6 +62,8 @@ func run() -> void:
 	await link(motor,plant)
 	await link(plant,store)
 	# Isolate the last production steps. Stages 4 and 5 test upstream extraction.
+	plant.processor.stock.wheel = 8
+	plant.processor.stock.glass = 2
 	iron.processor.stock.ore = 8
 	gears.processor.stock.ingot = 4
 	for i in 550:
@@ -70,7 +72,7 @@ func run() -> void:
 	coils.processor.stock.wire = 4
 	for i in 1400:
 		await physics_frame
-		if plant.processor.elapsed > 7.7:
+		if plant.processor.elapsed > plant.processor.seconds*0.8:
 			break
 	check(plant.processor.running and plant.shell.visible, "Car assembled on moving platform")
 	if "--photos" in OS.get_cmdline_user_args():
@@ -85,7 +87,7 @@ func run() -> void:
 	print("Assembly ", plant.title, " ",plant.processor.elapsed," ",plant.shell.visible, " power ", plant.powered, " saved ",saved.buildings[2].elapsed)
 	check(plant.shell.visible and plant.processor.elapsed >= saved.buildings[2].elapsed and plant.processor.elapsed < saved.buildings[2].elapsed + 0.1, "Resume workpiece")
 	var carried := false
-	for i in 1040:
+	for i in 1600:
 		await physics_frame
 		if get_nodes_in_group("belts").back().cargo.visible:
 			carried = true

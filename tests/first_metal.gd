@@ -17,6 +17,7 @@ func run():
 	p = current_scene.get_node("Player")
 	t = current_scene.get_node("Transport")
 	t.harbor.intro(27)
+	t.sack = true
 	forge = t.forge
 	var kit = t.kit
 	var inv = t.inv

@@ -22,6 +22,7 @@ func frames(count: int) -> void:
 func run() -> void:
 	await scene_changed
 	current_scene.get_node("Transport").harbor.intro(27)
+	current_scene.get_node("Transport").sack=true
 	current_scene.get_node("Player").tools=true
 	current_scene.get_node("Player").position=Vector3(0,2.1,0)
 	await frames(30)
@@ -107,7 +108,10 @@ func run() -> void:
 	await frames(102)
 	Input.action_release("interact")
 	check(inventory.counts.wood == 3 and inventory.counts.stone == 0, "One tree per press")
-	check(hud.counters.wood.text.ends_with("3"), "Wood HUD")
+	hud.stock_button.pressed.emit()
+	await frames(2)
+	check(hud.stock_panel.visible and hud.stock_values.get(&"wood", 0) == 3, "Wood HUD")
+	hud.stock_button.pressed.emit()
 	Input.action_press("move_right")
 	await frames(24)
 	Input.action_release("move_right")
@@ -115,7 +119,10 @@ func run() -> void:
 	Input.action_press("interact")
 	await frames(102)
 	Input.action_release("interact")
-	check(inventory.counts.stone == 2 and hud.counters.stone.text.ends_with("2"), "Stone pickup")
+	hud.stock_button.pressed.emit()
+	await frames(2)
+	check(inventory.counts.stone == 2 and hud.stock_values.get(&"stone", 0) == 2, "Stone pickup")
+	hud.stock_button.pressed.emit()
 	check(not hud.prompt.visible, "Prompt out of range")
 	Input.action_press("interact")
 	await frames(102)

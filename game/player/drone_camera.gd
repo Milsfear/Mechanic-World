@@ -21,6 +21,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if $"../../Transport".tutorial.landing():
+		return
 	# Scroll containers pass wheel events on at either end of the list.
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if $"../../Transport".shade.visible or $"../../HUD".menu.visible or $"../../Demolition".shade.visible or $"../../SaveGame".confirmation.visible:
@@ -48,6 +50,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if $"../../Transport".tutorial.landing():
+		return
 	if not (rotating or panning):
 		return
 	if event is InputEventMouseMotion:

@@ -53,6 +53,8 @@ func run():
 	check(h.home.position.y>5,"Crane lift")
 	await photo("home-incoming")
 	h.intro(22)
+	# Construction is available after the opening tasks.
+	t.sack = true
 	check(h.home.position==h.HOME,"Delivered home")
 	if "--photos" in OS.get_cmdline_user_args():
 		await view(Vector3(170,2,6),30)
@@ -67,7 +69,7 @@ func run():
 	t.player.position = h.HOME+Vector3(0,0,2.4)
 	t.improve_home()
 	h._physics_process(6.0)
-	check(t.home_rank==2 and t.carry_limit()==20,"Home upgrade")
+	check(t.home_rank==2 and t.carry_limit()==35,"Home upgrade")
 	builder.record_product(&"copper")
 	builder.select(K.DRAWBENCH)
 	check(builder.preview==null,"Research gate")
@@ -113,8 +115,9 @@ func run():
 	dock.processor.stock.ore=20
 	for i in 10:
 		t.transfer(dock,&"ore",true)
-	check(t.burden()==20,"Weight limit")
+	check(t.burden()==32,"Weight limit")
 	t.close()
+	check(t.pack.ore==2,"Ore carried after filling bag")
 	await view(Vector3(165,2,0))
 	key(KEY_B)
 	key(KEY_7)
@@ -132,7 +135,7 @@ func run():
 	complete(belt)
 	for i in 10:
 		belt._physics_process(0.1)
-	check(belt.slots.size()==3 and dock.available(&"ore")==17,"Three cargo slots")
+	check(belt.slots.size()==3 and dock.available(&"ore")==15,"Three cargo slots")
 	var demo=current_scene.get_node("Demolition")
 	demo.ask_upgrade(belt)
 	demo.accept()
@@ -142,7 +145,7 @@ func run():
 	dock=t.port()
 	store=get_nodes_in_group("buildings")[1]
 	belt=dock.outgoing[0]
-	check(belt.slots.size()==3 and dock.available(&"ore")==17,"Three reserved after reload")
+	check(belt.slots.size()==3 and dock.available(&"ore")==15,"Three reserved after reload")
 	t.fleet=[1,1,1]
 	check(t.add_route(0,dock,store,&"ore"),"Truck created")
 	t.drive(t.routes[0],0.2)

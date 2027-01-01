@@ -8,6 +8,7 @@ func run():
 	saves.path = "res://build/test_industrial_network.mws"
 	var t = current_scene.get_node("Transport")
 	t.harbor.intro(27)
+	t.sack = true
 	await frames()
 	t.inv.add(&"wood",40)
 	t.inv.add(&"stone",40)

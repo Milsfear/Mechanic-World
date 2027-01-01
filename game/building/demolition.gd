@@ -164,8 +164,15 @@ func show_actions(value: String):
 	var width = ceilf(details.get_minimum_size().x)+44
 	details.offset_left = -width/2
 	details.offset_right = width/2
-	details.offset_top = -118
-	details.offset_bottom = -72
+	var viewport_size := get_viewport().get_visible_rect().size
+	var bottom := -12.0
+	var left_panel: Control = hud.cart_info if hud.cart_info.visible else hud.load_info
+	if details.offset_left + viewport_size.x / 2 < left_panel.get_rect().end.x + 8 or hud.reminder.visible:
+		bottom = -62.0
+	if get_viewport().get_mouse_position().y >= viewport_size.y + bottom - 54:
+		bottom = 124.0 - viewport_size.y
+	details.offset_top = bottom - 46
+	details.offset_bottom = bottom
 	details.show()
 
 
