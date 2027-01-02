@@ -3,7 +3,7 @@ extends Node3D
 const S = preload("res://game/world/shapes.gd")
 const F = preload("res://game/production/fleet.gd")
 const OLD_HOME = Vector3(173,2,8)
-const SHORE_HOME = Vector3(175.5,2,8)
+const SHORE_HOME = Vector3(174.5,2,8)
 const EXIT_END = 11.4
 var HOME := SHORE_HOME
 var door := Node3D.new()

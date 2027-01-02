@@ -42,6 +42,18 @@ func run():
 		await physics_frame
 		Input.action_release(action)
 	check(p.movement_lesson.done() and q.hint_text().contains("E"),"Walk and interact")
+	var cam = root.get_camera_3d()
+	var old_basis = cam.global_basis
+	var origin = cam.global_position - old_basis.z*8
+	for pitch in [-35,-52,-89]:
+		for yaw in [0,45,95,170,235,310]:
+			cam.global_basis=Basis(Vector3.UP,deg_to_rad(yaw))*Basis(Vector3.RIGHT,deg_to_rad(pitch))
+			origin=cam.global_position-cam.global_basis.z*8+cam.global_basis.x*1.1
+			var at=origin+Vector3(125,0,-66)
+			var screen=q.ground_direction(cam,origin,at)
+			var sample=cam.unproject_position(origin+origin.direction_to(at))-cam.unproject_position(origin)
+			check(screen.normalized().dot(sample.normalized())>0.999,"Heading under camera rotation")
+	cam.global_basis=old_basis
 	builder.toggle_menu()
 	check(not t.hud.menu.visible,"No early construction")
 	await approach(157,4)
@@ -50,7 +62,7 @@ func run():
 	await approach(t.harbor.HOME.x,10.4)
 	await interact()
 	await frames()
-	check(t.column.get_child_count()==2 and q.focus_button.text=="Заброшенный сундук","Only chest")
+	check(t.column.get_child_count()==3 and q.focus_button.text=="Заброшенный сундук","Home header and chest")
 	await photo("lesson_chest")
 	q.focus_button.pressed.emit()
 	await frames()

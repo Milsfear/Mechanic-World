@@ -1178,20 +1178,42 @@ func workbench():
 	if not by_home():
 		return
 	page("Дом механика")
-	if tutorial.active():
-		tutorial.home_page()
-		return
 	header_card(false)
+	tutorial.focus_button = null
+	var phase = tutorial.step()
+	if phase==tutorial.Step.CHEST:
+		tutorial.highlight(button("Заброшенный сундук",take_tools))
+		return
+	var early = tutorial.active()
+	var recipe = tutorial.desired_action()
+	var unload_first = phase==tutorial.Step.UNLOAD or tutorial.trade_lesson.needs_unload(self,recipe)
+	var ready = recipe!="" and not unload_first and forge.blocked(recipe).is_empty()
+	var show_bench = not early or phase in [tutorial.Step.BENCH,tutorial.Step.SEWING]
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	for entry in [["Ноутбук",computer],["Верстак",craft_menu]]:
 		var tab = button(entry[0],entry[1])
+		tab.self_modulate = Color.WHITE
 		MenuArt.attach(tab,&"laptop" if entry[1]==computer else &"bench",34)
 		tab.reparent(actions)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not forge.title().is_empty():
-		MenuArt.attach(button(forge.title(),forge.menu),&"kiln" if forge.built.kiln else &"furnace")
-	if home_rank<3:
+		if early:
+			# Preserve the two equal columns even while the laptop is locked.
+			if entry[1]==computer or not show_bench:
+				tab.disabled = true
+				tab.modulate.a = 0
+				tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				tab.focus_mode = Control.FOCUS_NONE
+		if entry[1]==craft_menu and (phase==tutorial.Step.BENCH or ready and recipe in forge.built):
+			tab.set_meta("right_arrow",true)
+			tutorial.highlight(tab)
+	actions.visible = show_bench
+	if not early and not forge.title().is_empty():
+		var station = button(forge.title(),forge.menu)
+		MenuArt.attach(station,&"kiln" if forge.built.kiln else &"furnace")
+		if ready and recipe in ["coal","ingot"]:
+			tutorial.highlight(station)
+	if not early and home_rank<3:
 		var price = home_price()
 		var upgrade = button("Улучшить",improve_home,harbor.upgrade>0 or not inv.can_pay(price))
 		var card = column.get_child(0)
@@ -1207,13 +1229,18 @@ func workbench():
 		upgrade.icon = MenuArt.art(&"level_home")
 		upgrade.add_theme_constant_override("icon_max_width",36)
 		upgrade.add_theme_constant_override("h_separation",10)
-	MenuArt.attach(button("Комплектующие",component_stock.bind(workbench)),&"fasteners",32)
-	if not kit.owned or not player.tools:
+	if not early:
+		MenuArt.attach(button("Комплектующие",component_stock.bind(workbench)),&"fasteners",32)
+	if not early and (not kit.owned or not player.tools):
 		button("Осмотреть заброшенный сундук",take_tools)
 	note("Ящик у дома",19)
 	if burden()>0:
 		note("Дерево %s    Камень %s    Волокна %s" % [hud.number(inv.carried.get(&"wood",0)),hud.number(inv.carried.get(&"stone",0)),hud.number(inv.carried.get(&"fiber",0))])
-	button("Разгрузить всё",unload,burden()==0 and not (kit.near_cart() and kit.mass()>0))
+	var unload_all = button("Разгрузить всё",unload,burden()==0 and not (kit.near_cart() and kit.mass()>0))
+	if not unload_all.disabled and (early or unload_first):
+		tutorial.highlight(unload_all)
+	if early:
+		return
 	for key in inv.MASS.keys()+chest.keys():
 		if stored_units(key)>0:
 			chest_row(key)
@@ -1356,6 +1383,7 @@ func craft_menu():
 		workbench()
 		return
 	page("Верстак")
+	tutorial.focus_button = null
 	column.get_child(0).set_meta("workbench_view",true)
 	if sewing>0:
 		note("Пошив   •   %d с" % ceili(sewing))
@@ -1436,8 +1464,12 @@ func unload():
 	for key in pack:
 		deposit_home(key,pack[key])
 	pack.clear()
+	var reveal_step = (tutorial.active() and inv.can_pay(BAG_COST)) or not tutorial.desired_action().is_empty()
 	tutorial.unpacked = true
+	tutorial.refresh = 0
 	workbench()
+	if reveal_step and is_instance_valid(tutorial.focus_button):
+		tutorial.reveal(tutorial.focus_button)
 
 
 func take_basic(key):

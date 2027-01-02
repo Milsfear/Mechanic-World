@@ -133,6 +133,7 @@ func menu():
 		t.craft_menu()
 		return
 	t.page(title())
+	t.tutorial.focus_button = null
 	t.column.get_child(0).set_meta("forge_open",true)
 	if t.kit.near_cart() and t.kit.mass()>0:
 		t.button("Разгрузить транспорт у дома",unload_cart)
@@ -181,8 +182,11 @@ func recipes(slots):
 				if not t.kit.cart.visible:
 					continue
 				action = "Улучшить тачку до 300 кг"
+			if id=="coal":
+				action = "Создать уголь ×2"
 			var text = "%s   •   %d с" % [action,r.time]
-			craft_card(id,text,r.cost,start.bind(id),reason!="")
+			var choice = craft_card(id,text,r.cost,start.bind(id),reason!="")
+			t.tutorial.guide_recipe(id,choice)
 			if id!="cart" and reason!="" and reason!="Мало материалов":
 				t.note(reason,14)
 
@@ -256,9 +260,12 @@ func tick(delta):
 			t.craft_menu()
 		else:
 			menu()
+		if is_instance_valid(t.tutorial.focus_button) and t.tutorial.focus_button.is_inside_tree():
+			t.tutorial.reveal(t.tutorial.focus_button)
 
 
 func finish(id):
+	t.tutorial.refresh = 0
 	if id=="ingot":
 		t.tutorial.trade_lesson.smelted = true
 	if id in built:

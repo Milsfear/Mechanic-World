@@ -149,25 +149,7 @@ func setup(index: int) -> void:
 			box(Vector3(0,0.8,0.42).rotated(Vector3.UP,angle),Vector3(0.42,0.05,0.14),AMBER).rotation.y = angle
 		return
 	if index==Kind.DYNAMO:
-		box(Vector3(0,0.2,0),Vector3(2,0.4,2),STEEL)
-		box(Vector3(0,0.9,0),Vector3(1.64,1.08,1.03),AMBER)
-		box(Vector3(0,1.47,0),Vector3(1.7,0.1,1.08),Color("ffd573"))
-		for i in 4:
-			box(Vector3(0.83,0.88,-0.33+i*0.21),Vector3(0.04,0.66,0.1),DARK)
-		for side in [-1,1]:
-			box(Vector3(side*0.39,1.62,0),Vector3(0.16,0.24,0.16),DARK)
-			box(Vector3(side*0.39,1.76,0),Vector3(0.19,0.08,0.19),RED if side>0 else Color("60ded0"))
-		rotor = Node3D.new()
-		add_child(rotor)
-		rotor.position = Vector3(0,1,0.64)
-		Shapes.taper(rotor,Vector3.ZERO,0.63,0.63,0.2,DARK).rotation.x = PI/2
-		Shapes.taper(rotor,Vector3(0,0,0.12),0.55,0.55,0.07,STEEL).rotation.x = PI/2
-		Shapes.taper(rotor,Vector3(0,0,0.17),0.43,0.43,0.06,DARK).rotation.x = PI/2
-		for i in 3:
-			Shapes.box(rotor,Vector3(0,0,0.21),Vector3(0.09,1,0.06),LIGHT).rotation.z = i*PI/3
-		Shapes.taper(rotor,Vector3(0,0,0.28),0.16,0.16,0.16,AMBER).rotation.x = PI/2
-		Shapes.box(rotor,Vector3(-0.2,0.14,0.37),Vector3(0.55,0.1,0.11),AMBER).rotation.z = -0.61
-		Shapes.box(rotor,Vector3(-0.4,0.28,0.52),Vector3(0.17,0.17,0.37),RED)
+		make_dynamo()
 		return
 	if index==Kind.WATER:
 		rotor = ENERGY.water(self)
@@ -411,7 +393,7 @@ func pole() -> void:
 func add_terminal() -> void:
 	var socket := Vector3(0,3.8,0)
 	match type_id:
-		Kind.DYNAMO: socket = Vector3(0,1.56,0)
+		Kind.DYNAMO: socket = Vector3(0.27,1.88,0)
 		Kind.DRILL: socket = Vector3(0,3.68,0)
 		Kind.SAW: socket = Vector3(1,2.13,-1)
 		Kind.CRUSHER,Kind.COPPER_CRUSHER,Kind.KILN,Kind.COPPER_KILN,Kind.ORE_KILN,Kind.CU_ORE_KILN: socket = Vector3(1.13,2.74,-0.87)
@@ -465,21 +447,61 @@ func effect(rank: int) -> String:
 	return "Цикл %.1f с   •   Выходов %d" % [base_seconds/RATE[i],3]
 
 
-func upgrade_dynamo(rank: int) -> void:
-	if rank == 2:
-		# Рёбра охлаждения на боковой крышке генератора.
-		box(Vector3(-0.84,0.93,0),Vector3(0.09,0.9,0.92),DARK)
-		for i in range(-2,3):
-			box(Vector3(-0.91,0.93,i*0.17),Vector3(0.12,0.72,0.08),Color("e98343"))
-		return
+func make_dynamo() -> void:
+	var enamel := Color("227951")
+	var edge := Color("27955d")
+	var iron := Color("272f44")
+	var black := Color("111728")
+	# The shaft lies along X. Rotate only the crank so the grip stays parallel to it.
+	for z in [-0.62,0.62]:
+		box(Vector3(0,0.09,z),Vector3(1.69,0.18,0.25),Color("784225"))
+		box(Vector3(0,0.205,z),Vector3(1.71,0.09,0.265),Color("bc793c"))
+		for x in [-0.7,0.7]:
+			Shapes.taper(self,Vector3(x,0.264,z),0.076,0.076,0.046,black)
+			Shapes.taper(self,Vector3(x,0.29,z),0.042,0.042,0.022,STEEL)
+	box(Vector3(0,0.32,0),Vector3(1.1,0.14,1.22),iron)
+	box(Vector3(0,0.57,0),Vector3(0.7,0.53,0.77),DARK)
+	for x in [-0.43,0.43]:
+		for z in [-0.51,0.51]:
+			Shapes.taper(self,Vector3(x,0.42,z),0.065,0.065,0.068,STEEL)
+	Shapes.taper(self,Vector3(0,1.03,0),0.485,0.485,1.35,enamel).rotation.z = PI/2
+	for i in 12:
+		var angle := TAU*i/12
+		var point := Vector3(0,1.03,0)+Vector3(0,0.493,0).rotated(Vector3.RIGHT,angle)
+		var rib = box(point,Vector3(1.21,0.124,0.148),edge if i%2 else Color("25865a"))
+		rib.rotation.x = angle
 	for side in [-1,1]:
-		box(Vector3(side*0.79,0.45,0),Vector3(0.19,0.15,1.45),DARK)
-		box(Vector3(side*0.76,1.45,0),Vector3(0.15,0.12,1.08),STEEL)
-	# Обод вращается вместе с маховиком.
-	for i in 16:
-		var angle := TAU*i/16
-		var point := Vector3(0,0.6,0.11).rotated(Vector3.BACK,angle)
-		Shapes.box(rotor,point,Vector3(0.24,0.11,0.14),AMBER).rotation.z = angle
+		Shapes.taper(self,Vector3(side*0.65,1.03,0),0.62,0.62,0.13,edge).rotation.z = PI/2
+		Shapes.taper(self,Vector3(side*0.75,1.03,0),0.57,0.556,0.16,iron if side>0 else enamel).rotation.z = PI/2
+		box(Vector3(side*0.73,1.59,0),Vector3(0.26,0.14,0.5),iron)
+	Shapes.taper(self,Vector3(0.87,1.03,0),0.235,0.235,0.18,black).rotation.z = PI/2
+	Shapes.taper(self,Vector3(-0.88,1.03,0),0.18,0.18,0.26,black).rotation.z = PI/2
+	rotor = Node3D.new()
+	add_child(rotor)
+	rotor.position = Vector3(-1.0,1.03,0)
+	Shapes.taper(rotor,Vector3.ZERO,0.105,0.105,0.16,STEEL).rotation.z = PI/2
+	Shapes.box(rotor,Vector3(0,-0.27,0),Vector3(0.11,0.59,0.105),LIGHT)
+	Shapes.taper(rotor,Vector3(-0.23,-0.54,0),0.093,0.093,0.49,Color("be3027")).rotation.z = PI/2
+	Shapes.taper(rotor,Vector3(-0.46,-0.54,0),0.124,0.124,0.09,Color("911919")).rotation.z = PI/2
+	# Insulated terminal and a porcelain cap.
+	Shapes.taper(self,Vector3(0.27,1.59,0),0.135,0.135,0.28,black)
+	var cap := SphereMesh.new()
+	cap.radius = 0.235
+	cap.height = 0.47
+	cap.radial_segments = 16
+	cap.rings = 8
+	Shapes.part(self,cap,Vector3(0.27,1.88,0),Color("ebf4ff"))
+
+
+func upgrade_dynamo(rank: int) -> void:
+	if rank==2:
+		for i in 8:
+			var angle := TAU*i/8
+			var at := Vector3(0.84,1.03,0)+Vector3(0,0.42,0).rotated(Vector3.RIGHT,angle)
+			Shapes.taper(self,at,0.045,0.045,0.06,STEEL).rotation.z = PI/2
+		return
+	for x in [-0.48,0.48]:
+		Shapes.taper(self,Vector3(x,1.03,0),0.572,0.572,0.055,AMBER).rotation.z = PI/2
 
 
 func set_tier(rank: int) -> void:
@@ -566,7 +588,7 @@ func _process(delta: float) -> void:
 			if processor.running:
 				rotor.rotate_z(delta*11)
 		elif type_id==Kind.DYNAMO:
-			rotor.rotate_z(delta*12)
+			rotor.rotate_x(delta*12)
 		elif type_id==Kind.WIND:
 			rotor.rotate_z(-delta*3.0*output_kw/kw)
 		else:

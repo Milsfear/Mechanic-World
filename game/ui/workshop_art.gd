@@ -64,26 +64,32 @@ static func decorate(b,primary):
 
 static func machine(canvas,at,scale_factor):
 	canvas.draw_set_transform(at,0,Vector2.ONE*scale_factor)
-	canvas.draw_colored_polygon([Vector2(-54,24),Vector2(-26,6),Vector2(56,6),Vector2(28,24)],Color("88b7b9"))
-	canvas.draw_rect(Rect2(-54,24,82,8),Color("375364"))
-	canvas.draw_colored_polygon([Vector2(28,24),Vector2(56,6),Vector2(56,14),Vector2(28,32)],Color("233945"))
-	canvas.draw_rect(Rect2(-33,-17,64,39),Color("ec9825"))
-	canvas.draw_colored_polygon([Vector2(-33,-17),Vector2(-13,-30),Vector2(49,-30),Vector2(31,-17)],Color("ffd573"))
-	canvas.draw_colored_polygon([Vector2(31,-17),Vector2(49,-30),Vector2(49,9),Vector2(31,22)],Color("ad6028"))
-	for i in 4:
-		canvas.draw_line(Vector2(35+i*3,-14-i*2),Vector2(35+i*3,9-i*2),INK,1.7)
-	for i in 2:
-		canvas.draw_rect(Rect2(-12+i*16,-36,8,11),Color("394e59"))
-		canvas.draw_circle(Vector2(-8+i*16,-36),4,Color("f27845") if i else Color("65dfce"))
-	var hub = Vector2(-4,1)
-	canvas.draw_circle(hub,26,INK)
-	canvas.draw_circle(hub,22,Color("90afb8"))
-	canvas.draw_circle(hub,17,INK)
-	for i in 6:
-		canvas.draw_line(hub,hub+Vector2.from_angle(i*TAU/6)*19,Color("7594a1"),4,true)
-	canvas.draw_circle(hub,8,GOLD)
-	canvas.draw_line(hub,hub+Vector2(-14,-10),GOLD,5,true)
-	canvas.draw_circle(hub+Vector2(-14,-10),5,Color("f25f37"))
+	var steel := Color("394558")
+	var dark := Color("142234")
+	canvas.draw_colored_polygon([Vector2(-39,15),Vector2(-26,6),Vector2(50,6),Vector2(36,24),Vector2(-39,24)],Color("ecaf60"))
+	canvas.draw_rect(Rect2(-39,24,75,7),Color("99542b"))
+	canvas.draw_colored_polygon([Vector2(36,24),Vector2(50,6),Vector2(50,13),Vector2(36,31)],Color("643521"))
+	for x in [-33,30]:
+		canvas.draw_circle(Vector2(x,21),3,dark)
+		canvas.draw_circle(Vector2(x,21),1.3,Color("d9edf1"))
+	canvas.draw_rect(Rect2(-17,5,39,14),steel)
+	canvas.draw_circle(Vector2(33,-5),21,dark)
+	canvas.draw_circle(Vector2(29,-5),21,Color("16734b"))
+	canvas.draw_rect(Rect2(-24,-26,53,42),Color("0c503e"))
+	for i in 5:
+		var y = -24+i*8
+		canvas.draw_line(Vector2(-21,y),Vector2(30,y),Color("2fab69") if i<3 else Color("1e865b"),6,true)
+	canvas.draw_circle(Vector2(-20,-5),21,Color("269b64"))
+	canvas.draw_circle(Vector2(-24,-5),18,Color("145c46"))
+	canvas.draw_circle(Vector2(-24,-5),12,Color("23835a"))
+	for x in [-27,22]:
+		canvas.draw_rect(Rect2(x,-28,14,7),steel)
+	canvas.draw_rect(Rect2(7,-36,10,15),dark)
+	canvas.draw_circle(Vector2(12,-38),9,Color("eef8ff"))
+	canvas.draw_circle(Vector2(-40,-4),6,dark)
+	canvas.draw_line(Vector2(-41,-4),Vector2(-41,13),Color("c4d6e0"),5,true)
+	canvas.draw_line(Vector2(-41,13),Vector2(-57,13),Color("c62b23"),7,true)
+	canvas.draw_circle(Vector2(-57,13),4,Color("961811"))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

@@ -15,8 +15,8 @@ var tree: Node3D
 var trade_lesson = preload("res://game/ui/trade_lesson.gd").new()
 var power_lesson = preload("res://game/ui/power_lesson.gd").new()
 var complete := false
-var muted := false
 var destination: Node3D
+const HOME_DOOR := Vector3(1.48,0,2.38)
 
 
 func setup(manager):
@@ -48,13 +48,13 @@ func setup(manager):
 
 func snapshot():
 	return {"sold":trade_lesson.sold,"smelted":trade_lesson.smelted,"complete":complete,
-		"muted":muted,"walk":host.player.movement_lesson.remaining.duplicate()}
+		"walk":host.player.movement_lesson.remaining.duplicate()}
 
 
 func valid(data):
 	if not data is Dictionary:
 		return false
-	for key in ["sold","smelted","complete","muted"]:
+	for key in ["sold","smelted","complete"]:
 		if not data.get(key,false) is bool:
 			return false
 	var walk = data.get("walk",[])
@@ -70,7 +70,6 @@ func restore(data):
 	trade_lesson.sold = data.get("sold",false)
 	trade_lesson.smelted = data.get("smelted",false)
 	complete = data.get("complete",false)
-	muted = data.get("muted",false)
 	var movement = host.player.movement_lesson
 	movement.remaining.assign(data.get("walk",movement.STEPS.keys()))
 	destination = null
@@ -106,14 +105,7 @@ func _input(event):
 		if event is InputEventMouse or event is InputEventKey or event is InputEventScreenTouch:
 			get_viewport().set_input_as_handled()
 		return
-	if not active() and not complete and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F2:
-		muted = not muted
-		if muted:
-			host.hud.notify_player("[F2]  Показать подсказки")
-		refresh = 0
-		get_viewport().set_input_as_handled()
-		return
-	if not active() or host.shade.visible or host.get_node("../SaveGame").confirmation.visible:
+	if not active() or host.shade.visible or blocked_by_popup():
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		# Keep the resource list and settings clickable without selecting buildings.
@@ -130,24 +122,32 @@ func _input(event):
 func highlight(button: Button):
 	focus_button = button
 	pulse = 0
+	reveal_target.call_deferred(button)
 
 
-func home_page():
-	match step():
-		Step.CHEST:
-			highlight(host.button("Заброшенный сундук",host.take_tools))
-		Step.GATHER:
-			host.note("Соберите 15 волокон и 2 дерева. Подойдите к ресурсу и нажмите E.")
-			if host.burden()>0:
-				highlight(host.button("Разгрузить всё",host.unload))
-		Step.UNLOAD:
-			highlight(host.button("Разгрузить всё",host.unload))
-		Step.BENCH:
-			var bench = host.button("Верстак",host.craft_menu)
-			host.MenuArt.attach(bench,&"bench",34)
-			highlight(bench)
-		Step.SEWING:
-			host.craft_menu()
+func reveal_target(button:Button):
+	if is_instance_valid(button) and host.scroll.is_ancestor_of(button) and button==focus_button:
+		host.scroll.ensure_control_visible(button)
+
+
+func desired_action() -> String:
+	if active():
+		return ""
+	return trade_lesson.next_recipe(host)
+
+
+func guide_recipe(id,button:Button):
+	if id==desired_action() and not button.disabled:
+		button.set_meta("right_arrow",true)
+		highlight(button)
+
+
+func reveal(button:Button):
+	button.modulate.a = 0.0
+	var tween = button.create_tween()
+	tween.tween_property(button,"modulate:a",1.0,0.35)
+	tween.parallel().tween_property(button,"self_modulate",Color("b1ffd2"),0.18)
+	tween.tween_property(button,"self_modulate",Color.WHITE,0.25)
 
 
 func nearest(kind):
@@ -192,7 +192,7 @@ func _process(delta):
 		return
 	pulse += delta
 	refresh -= delta
-	var blocked = landing() or host.hud.stock_panel.visible or host.hud.menu.visible or host.guide.visible or host.dialog.shade.visible or host.get_node("../SaveGame").confirmation.visible or (is_instance_valid(popup) and popup.visible)
+	var blocked = landing() or host.hud.stock_panel.visible or host.hud.menu.visible or host.guide.visible or host.dialog.shade.visible or blocked_by_popup()
 	if active():
 		task.visible = not blocked and not host.shade.visible
 		if task.visible:
@@ -210,10 +210,10 @@ func _process(delta):
 				hint = power_lesson.hint(host)
 				destination = power_lesson.target
 			complete = hint.is_empty()
-			if complete and not muted:
+			if complete:
 				host.hud.notify_player("Бур добыл руду! Обучение завершено.")
-			task.text = hint+"\n[F2]  Скрыть подсказки"
-		task.visible = not blocked and not complete and not muted
+			task.text = hint
+		task.visible = not blocked and not complete
 	overlay.visible = not blocked and (active() or task.visible)
 	if overlay.visible:
 		task.size.y = task.get_combined_minimum_size().y
@@ -223,13 +223,17 @@ func _process(delta):
 func arrow(start:Vector2, direction:Vector2, length:float):
 	var tip = start+direction*length
 	var normal = direction.orthogonal()
-	for edge in [true,false]:
-		var color = Color("75360d") if edge else Color("ffbc27")
-		var point = tip+direction*(3 if edge else 0)
-		var base = tip-direction*16
-		var extent = normal*(13 if edge else 9)
-		overlay.draw_line(start,base+direction*2,color,10 if edge else 6,true)
+	var base = tip-direction*17
+	for layer in [12,7,3,0]:
+		var color = Color(1.0,0.7,0.01,0.09) if layer>3 else (Color("834300") if layer else Color("fff033"))
+		var point = tip+direction*layer
+		var extent = normal*(12+layer)
+		overlay.draw_line(start,base+direction*2,color,10+layer*2,true)
 		overlay.draw_colored_polygon([point,base+extent,base-extent],color)
+
+
+func blocked_by_popup():
+	return host.get_node("../SaveGame").confirmation.visible or (is_instance_valid(popup) and popup.visible)
 
 
 func draw_help():
@@ -237,11 +241,13 @@ func draw_help():
 		return
 	var wave := sin(pulse*4.0)
 	if host.shade.visible:
-		if active() and is_instance_valid(focus_button) and focus_button.is_visible_in_tree() and not focus_button.is_queued_for_deletion():
+		if not blocked_by_popup() and is_instance_valid(focus_button) and focus_button.is_visible_in_tree() and not focus_button.is_queued_for_deletion():
 			var rect := focus_button.get_global_rect()
+			if not host.scroll.get_global_rect().encloses(rect.grow(-1)):
+				return
 			if rect.size.x<10:
 				return
-			overlay.draw_rect(rect.grow(2),Color(0.06,0.46,0.29,0.76+wave*0.21),false,3,true)
+			overlay.draw_rect(rect.grow(2),Color(0.04,0.39,0.24,0.75+wave*0.23),false,3,true)
 			var right = focus_button.has_meta("right_arrow")
 			var dir = Vector2.LEFT if right else Vector2.RIGHT
 			arrow(rect.get_center()-dir*(rect.size.x/2+57+wave*4),dir,44)
@@ -255,7 +261,8 @@ func draw_help():
 		return
 	if not active():
 		if is_instance_valid(destination):
-			draw_direction(start,cam.unproject_position(destination.global_position+Vector3.UP)-start,wave)
+			var goal = destination.global_position+HOME_DOOR if destination==host.harbor.home else destination.global_position
+			draw_direction(start,ground_direction(cam,pos,goal),wave)
 		return
 	if step()==Step.CHEST and not host.player.movement_lesson.done():
 		return
@@ -263,7 +270,7 @@ func draw_help():
 		var directions: Array[Vector2] = []
 		for node in [fiber,tree]:
 			if is_instance_valid(node) and not node.is_queued_for_deletion():
-				var diff := cam.unproject_position(node.global_position+Vector3.UP)-start
+				var diff := ground_direction(cam,pos,node.global_position)
 				if diff.length()>=42:
 					directions.append(diff)
 		if directions.size()==2 and absf(directions[0].angle_to(directions[1]))<0.7:
@@ -278,7 +285,23 @@ func draw_help():
 			for diff in directions:
 				draw_direction(start,diff,wave)
 	else:
-		draw_direction(start,cam.unproject_position(host.harbor.HOME+Vector3.UP)-start,wave)
+		draw_direction(start,ground_direction(cam,pos,host.harbor.HOME+HOME_DOOR),wave)
+
+
+# Project a short segment at the player's height. A far target can be behind
+# the camera, where perspective projection reverses the direction.
+func ground_direction(cam:Camera3D,origin:Vector3,goal:Vector3) -> Vector2:
+	var delta := goal-origin
+	delta.y = 0
+	if delta.length_squared()<0.01:
+		return Vector2.ZERO
+	var depth := -cam.to_local(origin).z
+	if depth<=0:
+		return Vector2.ZERO
+	# Both endpoints stay in front even when the real goal is behind the camera.
+	var sample := origin+delta.normalized()*minf(1.0,depth*0.5)
+	var screen := cam.unproject_position(sample)-cam.unproject_position(origin)
+	return screen.normalized()*delta.length()*16.0
 
 
 func draw_direction(start:Vector2,diff:Vector2,wave:float):

@@ -12,20 +12,31 @@ func hint(t) -> String:
 		smelted = true
 	if t.inv.counts.credits > 0 or t.energy.active >= 0 or t.energy.ranks.max() > 0:
 		sold = true
-	if not smelted:
-		if not forge.built.kiln:
-			return craft(t, "kiln")
-		if not forge.built.furnace:
-			return craft(t, "furnace")
-		if forge.jobs.has("furnace"):
-			return forge.progress(forge.jobs.furnace) + "\nСлиток попадёт в ящик у дома."
-		if forge.amount(&"coal") < forge.RECIPES.ingot.cost.coal:
-			return craft(t, "coal")
-		return craft(t, "ingot")
+	var recipe = next_recipe(t)
+	if recipe!="":
+		return craft(t,recipe)
 	if sold:
 		target = null
 		return ""
 	return sale(t)
+
+
+func next_recipe(t) -> String:
+	if smelted or t.forge.amount(&"ingot")>0:
+		return ""
+	if not t.forge.built.kiln:
+		return "kiln"
+	if not t.forge.built.furnace:
+		return "furnace"
+	if t.forge.jobs.has("furnace") or t.forge.amount(&"coal")>=t.forge.RECIPES.ingot.cost.coal:
+		return "ingot"
+	return "coal"
+
+
+func needs_unload(t,id:String) -> bool:
+	if id.is_empty() or t.forge.jobs.has(t.forge.RECIPES[id].slot):
+		return false
+	return t.burden()>0 or (t.kit.near_cart() and t.kit.mass()>0)
 
 
 func craft(t, id: String) -> String:
@@ -33,7 +44,7 @@ func craft(t, id: String) -> String:
 	var recipe = forge.RECIPES[id]
 	if forge.jobs.has(recipe.slot):
 		return forge.progress(forge.jobs[recipe.slot])
-	var title = forge.label(id)
+	var title = "Создать уголь" if id=="coal" else forge.label(id)
 	for key in recipe.cost:
 		var amount = forge.amount(key)
 		if amount >= recipe.cost[key]:
@@ -44,6 +55,8 @@ func craft(t, id: String) -> String:
 			return "Мешок полон. Вернитесь домой.\nДом [E] → Разгрузить всё"
 		target = t.tutorial.nearest(key)
 		return "%s\n%s   %d/%d\nПодойдите и нажмите [E]." % [title, t.trade.title(key), amount, recipe.cost[key]]
+	if needs_unload(t,id):
+		return "%s\nВернитесь домой [E]\nНажмите «Разгрузить всё»." % title
 	var reason = forge.blocked(id)
 	if reason != "":
 		return title + "\n" + reason
