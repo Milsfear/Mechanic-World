@@ -7,6 +7,7 @@ var host
 var popup: AcceptDialog
 var task := Label.new()
 var overlay := Control.new()
+var action := ""
 var focus_button: Button
 var pulse := 0.0
 var refresh := 0.0
@@ -119,6 +120,26 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 
 
+func refresh_action():
+	if active() or complete:
+		return
+	var hint = trade_lesson.hint(host)
+	action = trade_lesson.action
+	destination = trade_lesson.target
+	if hint.is_empty():
+		hint = power_lesson.hint(host)
+		action = power_lesson.action
+		destination = power_lesson.target
+	if action=="sell" and not host.trade.selling.is_empty():
+		action = "confirm"
+	task.text = hint
+
+
+func guide(id:String, button:Button):
+	if not active() and not complete and not button.disabled and action==id and not is_instance_valid(focus_button):
+		highlight(button)
+
+
 func highlight(button: Button):
 	focus_button = button
 	pulse = 0
@@ -127,7 +148,9 @@ func highlight(button: Button):
 
 func reveal_target(button:Button):
 	if is_instance_valid(button) and host.scroll.is_ancestor_of(button) and button==focus_button:
-		host.scroll.ensure_control_visible(button)
+		await get_tree().process_frame
+		if is_instance_valid(button) and button==focus_button and host.scroll.is_ancestor_of(button):
+			host.scroll.ensure_control_visible(button)
 
 
 func desired_action() -> String:
@@ -192,7 +215,7 @@ func _process(delta):
 		return
 	pulse += delta
 	refresh -= delta
-	var blocked = landing() or host.hud.stock_panel.visible or host.hud.menu.visible or host.guide.visible or host.dialog.shade.visible or blocked_by_popup()
+	var blocked = landing() or host.hud.stock_panel.visible or host.guide.visible or host.dialog.shade.visible or blocked_by_popup()
 	if active():
 		task.visible = not blocked and not host.shade.visible
 		if task.visible:
@@ -204,17 +227,12 @@ func _process(delta):
 	else:
 		if not complete and refresh<=0:
 			refresh = 0.25
-			var hint = trade_lesson.hint(host)
-			destination = trade_lesson.target
-			if hint.is_empty():
-				hint = power_lesson.hint(host)
-				destination = power_lesson.target
-			complete = hint.is_empty()
+			refresh_action()
+			complete = task.text.is_empty()
 			if complete:
 				host.hud.notify_player("Бур добыл руду! Обучение завершено.")
-			task.text = hint
-		task.visible = not blocked and not complete
-	overlay.visible = not blocked and (active() or task.visible)
+		task.visible = not blocked and not complete and not host.hud.menu.visible
+	overlay.visible = not blocked and (active() or not complete)
 	if overlay.visible:
 		task.size.y = task.get_combined_minimum_size().y
 		overlay.queue_redraw()
@@ -236,21 +254,65 @@ func blocked_by_popup():
 	return host.get_node("../SaveGame").confirmation.visible or (is_instance_valid(popup) and popup.visible)
 
 
+func draw_focus(button:Button,wave:float,scrolled:bool):
+	if not is_instance_valid(button) or not button.is_visible_in_tree() or button.disabled or button.is_queued_for_deletion():
+		return
+	var rect := button.get_global_rect()
+	if scrolled:
+		var window:Rect2 = host.scroll.get_global_rect()
+		if not window.encloses(rect.grow(-1)):
+			var down = rect.end.y>window.end.y
+			var edge = Vector2(window.get_center().x,window.end.y if down else window.position.y)
+			var vertical = Vector2.DOWN if down else Vector2.UP
+			arrow(edge-vertical*(58+wave*4),vertical,44)
+			return
+	if rect.size.x<10:
+		return
+	overlay.draw_rect(rect.grow(2),Color(1.0,0.86,0.12,0.65+wave*0.32),false,3,true)
+	var dir = Vector2.LEFT if button.has_meta("right_arrow") or rect.position.x<80 else Vector2.RIGHT
+	arrow(rect.get_center()-dir*(rect.size.x/2+57+wave*4),dir,44)
+
+
+func trail(cam:Camera3D,goal:Vector3):
+	var feet:Vector3 = host.player.global_position
+	goal.y = feet.y
+	var distance := feet.distance_to(goal)
+	var direction := feet.direction_to(goal)
+	var offset := fmod(pulse*1.3,0.9)
+	for i in 80:
+		var d := 0.35+offset+i*0.9
+		if d>=distance-0.45 or d>cam.far:
+			break
+		var point := feet+direction*d
+		if not cam.is_position_in_frustum(point):
+			continue
+		var center := cam.unproject_position(point)
+		var radius := clampf(65.0/-cam.to_local(point).z,2.0,5.0)
+		var fade := minf(1.0,(d-0.35)/0.6)*minf(1.0,distance-d-0.45)
+		overlay.draw_circle(center,radius+1.3,Color(0.42,0.23,0.01,fade),true,-1,true)
+		overlay.draw_circle(center,radius,Color(1,0.91,0.08,fade),true,-1,true)
+
+
 func draw_help():
 	if landing():
 		return
 	var wave := sin(pulse*4.0)
 	if host.shade.visible:
-		if not blocked_by_popup() and is_instance_valid(focus_button) and focus_button.is_visible_in_tree() and not focus_button.is_queued_for_deletion():
-			var rect := focus_button.get_global_rect()
-			if not host.scroll.get_global_rect().encloses(rect.grow(-1)):
-				return
-			if rect.size.x<10:
-				return
-			overlay.draw_rect(rect.grow(2),Color(0.04,0.39,0.24,0.75+wave*0.23),false,3,true)
-			var right = focus_button.has_meta("right_arrow")
-			var dir = Vector2.LEFT if right else Vector2.RIGHT
-			arrow(rect.get_center()-dir*(rect.size.x/2+57+wave*4),dir,44)
+		draw_focus(focus_button,wave,true)
+		return
+	if action in ["drill","dynamo"] and not active() and not complete:
+		var menu = host.hud.menu
+		var kind = power_lesson.K.DRILL if action=="drill" else power_lesson.K.DYNAMO
+		var category = 2 if action=="drill" else 1
+		if menu.visible:
+			var button = menu.tabs[category]
+			if menu.filter_index==category:
+				button = menu.build if menu.selected==kind else menu.cards[kind]
+			draw_focus(button,wave,false)
+			return
+		if host.mode=="":
+			draw_focus(host.hud.toggle,wave,false)
+	if host.hud.menu.visible:
 		return
 	if not task.visible or step()==Step.SEWING:
 		return
@@ -262,6 +324,7 @@ func draw_help():
 	if not active():
 		if is_instance_valid(destination):
 			var goal = destination.global_position+HOME_DOOR if destination==host.harbor.home else destination.global_position
+			trail(cam,goal)
 			draw_direction(start,ground_direction(cam,pos,goal),wave)
 		return
 	if step()==Step.CHEST and not host.player.movement_lesson.done():
@@ -273,6 +336,7 @@ func draw_help():
 				var diff := ground_direction(cam,pos,node.global_position)
 				if diff.length()>=42:
 					directions.append(diff)
+					trail(cam,node.global_position)
 		if directions.size()==2 and absf(directions[0].angle_to(directions[1]))<0.7:
 			# Keep the tips pointing at the resources and separate the shafts near the player.
 			var side := directions[0].orthogonal().normalized()*16
@@ -285,6 +349,7 @@ func draw_help():
 			for diff in directions:
 				draw_direction(start,diff,wave)
 	else:
+		trail(cam,host.harbor.HOME+HOME_DOOR)
 		draw_direction(start,ground_direction(cam,pos,host.harbor.HOME+HOME_DOOR),wave)
 
 

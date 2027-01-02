@@ -107,13 +107,18 @@ func menu():
 	t.header_card(true)
 	if t.nearby_port():
 		t.button("Груз порта   [H]",t.manual)
-	t.button("Продать   •   Ресурсы и изделия",sale_menu)
+	var sale_tab = t.button("Продать   •   Ресурсы и изделия",sale_menu)
+	t.tutorial.guide("sell",sale_tab)
+	t.tutorial.guide("confirm",sale_tab)
 	var status = t.button(order_caption(),orders)
+	t.tutorial.guide("buy",status)
+	t.tutorial.guide("submit",status)
 	status.set_meta("shop_order",true)
 	t.button("Контракты   •   "+(CONTRACTS[active].name if active>=0 else "Выбрать задание"),contracts)
 	var pickup_action = t.button(pickup_caption(),pickup_menu)
 	pickup_action.set_meta("shop_pickup",true)
 	pickup_action.visible = not pier.is_empty()
+	t.tutorial.guide("pickup",pickup_action)
 	if t.port() or export_key!=&"":
 		t.button("Автопродажа   •   "+(title(export_key) if export_key!=&"" else "Выключена"),exports_menu)
 
@@ -162,7 +167,8 @@ func sale_menu():
 	if not t.order.is_empty():
 		t.note(t.order_status())
 		t.column.get_child(-1).set_meta("delivery_progress",true)
-	t.button("Продать выбранное   •   %d $" % total(selling,PRICES),sell_cart,selling.is_empty() or not t.order.is_empty())
+	var sell_now = t.button("Продать выбранное   •   %d $" % total(selling,PRICES),sell_cart,selling.is_empty() or not t.order.is_empty())
+	t.tutorial.guide("confirm",sell_now)
 	for key in PRICES:
 		if available(key)>0 or selling.has(key):
 			row(key,PRICES[key],true)
@@ -214,7 +220,8 @@ func change(key,delta,sale):
 		sale_menu()
 	else:
 		orders()
-	t.scroll.set_deferred("scroll_vertical",previous)
+	if not is_instance_valid(t.tutorial.focus_button):
+		t.scroll.set_deferred("scroll_vertical",previous)
 
 
 func total(cart,prices):
@@ -246,6 +253,11 @@ func row(key,cost,sale):
 		var caption = ["−",str(n),"+"][step+1]
 		var b = t.button(caption,change.bind(key,step,sale),step==0 or (step<0 and n==0) or (step>0 and n>=(available(key) if sale else 100)))
 		b.reparent(line)
+		if step==1:
+			if sale and selling.is_empty():
+				t.tutorial.guide("sell",b)
+			elif not sale and key==t.tutorial.power_lesson.item:
+				t.tutorial.guide("buy",b)
 		b.custom_minimum_size.x = 50
 		if step==0:
 			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -294,6 +306,7 @@ func orders():
 	var cost = total(basket,purchase_prices())
 	t.note("В корзине   •   "+summary(basket),15)
 	var submit = t.button("Заказать   •   %d $   •   20 с" % cost,checkout,cost==0 or cost>t.inv.counts.credits or (small_delivery and not near()))
+	t.tutorial.guide("submit",submit)
 	if cost>0:
 		for state in ["normal","hover","pressed","disabled"]:
 			var skin = submit.get_theme_stylebox(state).duplicate()
@@ -374,7 +387,8 @@ func pickup_menu():
 	t.return_button(menu)
 	if not near():
 		t.note("Подойдите к лавке, чтобы забрать заказ.")
-	t.button("Забрать всё",collect_order,not near() or pier.is_empty())
+	var take_all = t.button("Забрать всё",collect_order,not near() or pier.is_empty())
+	t.tutorial.guide("pickup",take_all)
 	for key in pier:
 		if key==&"spool":
 			var row_box := HBoxContainer.new()

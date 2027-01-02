@@ -1,11 +1,13 @@
 extends RefCounted
 
+var action := ""
 var target: Node3D
 var smelted := false
 var sold := false
 
 
 func hint(t) -> String:
+	action = ""
 	target = t.harbor.home
 	var forge = t.forge
 	if forge.amount(&"ingot") >= 1 or t.player.tool_levels.pick > 1 or t.player.tool_levels.axe > 1:
@@ -78,10 +80,12 @@ func sale(t) -> String:
 	for key in t.trade.PRICES:
 		if t.pack.get(key, 0) >= 1 or t.inv.carried.get(key, 0) >= 1 or t.trade.available(key) > 0:
 			target = t.get_tree().get_first_node_in_group("shop")
+			action = "sell"
 			if not t.trade.selling.is_empty():
 				return "Нажмите «Продать выбранное».\nКорабль заберёт товары у лавки."
 			return "Лавка у пирса [E] → Продать\nНажмите + у нужного товара.\nСлиток пригодится для кирки II."
 	if t.stored_units(&"ingot") > 0 and t.fits_units(&"ingot", false) > 0:
+		action = "withdraw"
 		return "Первая продажа\nДом [E] → Ящик у дома\nУ слитка нажмите «В руки».\nМожно продать и обычную руду."
 	target = t.tutorial.nearest(&"ore")
 	return "Добудьте руду для продажи [E].\nОтнесите её в лавку у пирса."

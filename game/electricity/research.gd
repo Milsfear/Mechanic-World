@@ -65,6 +65,8 @@ func branch(i):
 		else:
 			label += "   •   %d $   •   %s" % [PRICES[i][j],"%d с" % ((210-t.home_rank*30)/(2 if t.by_home() else 1))]
 		var choice = t.button(label,start.bind(i,j),active>=0 or j!=ranks[i] or t.inv.counts.credits<PRICES[i][j])
+		if i==2 and j==0:
+			t.tutorial.guide("research",choice)
 		Art.attach(choice,BRANCHES[i][j][0],60 if NAMES[i].size()>5 else 64)
 	t.return_button(industry_menu.bind(parent_menu))
 
@@ -166,6 +168,8 @@ func industry_menu(parent=Callable()):
 		t.note("%d с на навык   •   У дома учёба вдвое быстрее" % (210-t.home_rank*30),15)
 	for i in 3:
 		var option = t.button(["Энергия","Переработка","Производство"][i],branch.bind(i))
+		if i==2:
+			t.tutorial.guide("research",option)
 		Art.attach(option,[&"energy",&"process",&"actuator"][i],48)
 
 

@@ -3,11 +3,14 @@ extends RefCounted
 const Factory = preload("res://game/building/factory.gd")
 const K = Factory.Kind
 const COST = Factory.CATALOG[K.DRILL].cost
+var action := ""
+var item := &""
 var target: Node3D
 
 
 func hint(t) -> String:
 	target = null
+	action = ""
 	var drill
 	var dynamo
 	for site in t.sites():
@@ -25,6 +28,7 @@ func hint(t) -> String:
 		var price = t.energy.PRICES[2][0]
 		if t.inv.counts.credits < price:
 			return earn(t, price, "изучения бура")
+		action = "research"
 		return "Дом [E] → Ноутбук\nЗдесь открываются новые постройки.\nПроизводство → Бур • %d $" % price
 	if drill and not drill.work.is_empty():
 		target = drill
@@ -45,9 +49,11 @@ func hint(t) -> String:
 		return shop_hint
 	if not drill:
 		target = t.tutorial.nearest(&"ore")
+		action = "drill"
 		return "[B] Добыча → Бур → Строить\n[ЛКМ] Поставьте бур на жилу\nжелеза или меди. [Esc] Завершить"
 	if not dynamo:
 		target = drill
+		action = "dynamo"
 		return "[B] Энергия → Динамо → Строить\n[ЛКМ] Поставьте рядом с буром\nна расстоянии до 10 м."
 	target = dynamo
 	if not dynamo.work.is_empty():
@@ -70,6 +76,7 @@ func earn(t, amount, purpose) -> String:
 	var ore = ceili(float(gap) / t.trade.PRICES.ore)
 	if t.pack.is_empty() and t.inv.mass()==0 and not t.trade.near():
 		target = t.tutorial.nearest(&"ore")
+	action = "sell"
 	return "Для %s нужно %d $.\nНе хватает %d $. Добудьте руду [E].\nЛавка [E] → Продать • %d шт." % [purpose, amount, gap, ore]
 
 
@@ -86,6 +93,7 @@ func supplies(t, drill) -> String:
 		target = t.get_tree().get_first_node_in_group("shop")
 		for key in missing:
 			if t.trade.pier.has(key):
+				action = "pickup"
 				return "Лавка [E] → Забрать у лавки\nНажмите «Забрать всё»."
 		if not t.order.is_empty():
 			return "Дождитесь корабля\n" + t.order_status()
@@ -96,7 +104,11 @@ func supplies(t, drill) -> String:
 	var lines = PackedStringArray()
 	for key in missing:
 		if t.trade.basket.get(key,0) < missing[key]:
+			if lines.is_empty():
+				action = "buy"
+				item = key
 			lines.append("%s ×%d" % [t.trade.title(key), missing[key] - t.trade.basket.get(key,0)])
 	if lines.is_empty():
+		action = "submit"
 		return "Получение → Лавка\nНажмите «Заказать» над списком."
 	return "Лавка [E] → Заказать товары\nДобавьте кнопкой [+]\n" + " • ".join(lines)

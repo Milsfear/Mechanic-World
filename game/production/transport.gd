@@ -209,6 +209,8 @@ func return_button(action: Callable):
 
 
 func page(title):
+	tutorial.focus_button = null
+	tutorial.refresh_action()
 	previous.hide()
 	go_back = Callable()
 	guide.hide()
@@ -1196,6 +1198,8 @@ func workbench():
 		tab.self_modulate = Color.WHITE
 		MenuArt.attach(tab,&"laptop" if entry[1]==computer else &"bench",34)
 		tab.reparent(actions)
+		if entry[1]==computer:
+			tutorial.guide("research",tab)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if early:
 			# Preserve the two equal columns even while the laptop is locked.
@@ -1348,6 +1352,8 @@ func chest_row(key):
 	picker.focus_exited.connect(func(): update.call(picker.text))
 	picker.text_submitted.connect(func(value): update.call(value))
 	update.call(quantities.get(key,1))
+	if key==&"ingot":
+		tutorial.guide("withdraw",hands)
 
 
 func move_home(key,to_cart):
