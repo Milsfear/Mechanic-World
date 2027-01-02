@@ -15,6 +15,7 @@ var fiber: Node3D
 var tree: Node3D
 var trade_lesson = preload("res://game/ui/trade_lesson.gd").new()
 var power_lesson = preload("res://game/ui/power_lesson.gd").new()
+var laptop := false
 var complete := false
 var destination: Node3D
 const HOME_DOOR := Vector3(1.48,0,2.38)
@@ -48,14 +49,14 @@ func setup(manager):
 
 
 func snapshot():
-	return {"sold":trade_lesson.sold,"smelted":trade_lesson.smelted,"complete":complete,
+	return {"collected":power_lesson.collected,"laptop":laptop,"sold":trade_lesson.sold,"smelted":trade_lesson.smelted,"complete":complete,
 		"walk":host.player.movement_lesson.remaining.duplicate()}
 
 
 func valid(data):
 	if not data is Dictionary:
 		return false
-	for key in ["sold","smelted","complete"]:
+	for key in ["sold","smelted","complete","collected","laptop"]:
 		if not data.get(key,false) is bool:
 			return false
 	var walk = data.get("walk",[])
@@ -71,6 +72,8 @@ func restore(data):
 	trade_lesson.sold = data.get("sold",false)
 	trade_lesson.smelted = data.get("smelted",false)
 	complete = data.get("complete",false)
+	laptop = data.get("laptop",false) or complete
+	power_lesson.collected = data.get("collected",false)
 	var movement = host.player.movement_lesson
 	movement.remaining.assign(data.get("walk",movement.STEPS.keys()))
 	destination = null
@@ -130,6 +133,8 @@ func refresh_action():
 		hint = power_lesson.hint(host)
 		action = power_lesson.action
 		destination = power_lesson.target
+		if action=="research":
+			laptop = true
 	if action=="sell" and not host.trade.selling.is_empty():
 		action = "confirm"
 	task.text = hint
@@ -153,8 +158,12 @@ func reveal_target(button:Button):
 			host.scroll.ensure_control_visible(button)
 
 
+func laptop_visible():
+	return laptop or complete or host.energy.active>=0 or host.energy.ranks.max()>0
+
+
 func desired_action() -> String:
-	if active():
+	if active() or complete:
 		return ""
 	return trade_lesson.next_recipe(host)
 
@@ -230,7 +239,7 @@ func _process(delta):
 			refresh_action()
 			complete = task.text.is_empty()
 			if complete:
-				host.hud.notify_player("Бур добыл руду! Обучение завершено.")
+				host.hud.notify_player("Слиток получен! Обучение завершено.")
 		task.visible = not blocked and not complete and not host.hud.menu.visible
 	overlay.visible = not blocked and (active() or not complete)
 	if overlay.visible:
@@ -273,17 +282,21 @@ func draw_focus(button:Button,wave:float,scrolled:bool):
 	arrow(rect.get_center()-dir*(rect.size.x/2+57+wave*4),dir,44)
 
 
+func trail_point(feet:Vector3,goal:Vector3,distance:float) -> Vector3:
+	goal.y = feet.y
+	return feet.move_toward(goal,distance)
+
+
 func trail(cam:Camera3D,goal:Vector3):
 	var feet:Vector3 = host.player.global_position
 	goal.y = feet.y
 	var distance := feet.distance_to(goal)
-	var direction := feet.direction_to(goal)
 	var offset := fmod(pulse*1.3,0.9)
 	for i in 80:
 		var d := 0.35+offset+i*0.9
 		if d>=distance-0.45 or d>cam.far:
 			break
-		var point := feet+direction*d
+		var point := trail_point(feet,goal,d)
 		if not cam.is_position_in_frustum(point):
 			continue
 		var center := cam.unproject_position(point)
@@ -300,10 +313,10 @@ func draw_help():
 	if host.shade.visible:
 		draw_focus(focus_button,wave,true)
 		return
-	if action in ["drill","dynamo"] and not active() and not complete:
+	if action in ["drill","dynamo","smelter"] and not active() and not complete:
 		var menu = host.hud.menu
-		var kind = power_lesson.K.DRILL if action=="drill" else power_lesson.K.DYNAMO
-		var category = 2 if action=="drill" else 1
+		var kind = power_lesson.build_kind
+		var category = 3 if action=="smelter" else (2 if action=="drill" else 1)
 		if menu.visible:
 			var button = menu.tabs[category]
 			if menu.filter_index==category:
@@ -316,61 +329,16 @@ func draw_help():
 		return
 	if not task.visible or step()==Step.SEWING:
 		return
-	var cam := get_viewport().get_camera_3d()
-	var pos:Vector3 = host.player.global_position+Vector3.UP
-	var start := cam.unproject_position(pos)
-	if not cam.is_position_in_frustum(pos):
-		return
 	if not active():
 		if is_instance_valid(destination):
-			var goal = destination.global_position+HOME_DOOR if destination==host.harbor.home else destination.global_position
-			trail(cam,goal)
-			draw_direction(start,ground_direction(cam,pos,goal),wave)
+			trail(get_viewport().get_camera_3d(),destination.global_position+HOME_DOOR if destination==host.harbor.home else destination.global_position)
 		return
 	if step()==Step.CHEST and not host.player.movement_lesson.done():
 		return
+	var camera := get_viewport().get_camera_3d()
 	if step()==Step.GATHER and not must_unload():
-		var directions: Array[Vector2] = []
 		for node in [fiber,tree]:
 			if is_instance_valid(node) and not node.is_queued_for_deletion():
-				var diff := ground_direction(cam,pos,node.global_position)
-				if diff.length()>=42:
-					directions.append(diff)
-					trail(cam,node.global_position)
-		if directions.size()==2 and absf(directions[0].angle_to(directions[1]))<0.7:
-			# Keep the tips pointing at the resources and separate the shafts near the player.
-			var side := directions[0].orthogonal().normalized()*16
-			if side.dot(directions[1])>0:
-				side = -side
-			for i in 2:
-				var offset := side if i==0 else -side
-				draw_direction(start+offset,directions[i]-offset,wave)
-		else:
-			for diff in directions:
-				draw_direction(start,diff,wave)
+				trail(camera,node.global_position)
 	else:
-		trail(cam,host.harbor.HOME+HOME_DOOR)
-		draw_direction(start,ground_direction(cam,pos,host.harbor.HOME+HOME_DOOR),wave)
-
-
-# Project a short segment at the player's height. A far target can be behind
-# the camera, where perspective projection reverses the direction.
-func ground_direction(cam:Camera3D,origin:Vector3,goal:Vector3) -> Vector2:
-	var delta := goal-origin
-	delta.y = 0
-	if delta.length_squared()<0.01:
-		return Vector2.ZERO
-	var depth := -cam.to_local(origin).z
-	if depth<=0:
-		return Vector2.ZERO
-	# Both endpoints stay in front even when the real goal is behind the camera.
-	var sample := origin+delta.normalized()*minf(1.0,depth*0.5)
-	var screen := cam.unproject_position(sample)-cam.unproject_position(origin)
-	return screen.normalized()*delta.length()*16.0
-
-
-func draw_direction(start:Vector2,diff:Vector2,wave:float):
-	if diff.length()<42:
-		return
-	var dir := diff.normalized()
-	arrow(start+dir*(15+wave*3),dir,clampf(diff.length()-32,24,90))
+		trail(camera,host.harbor.HOME+HOME_DOOR)

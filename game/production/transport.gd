@@ -1189,7 +1189,7 @@ func workbench():
 	var early = tutorial.active()
 	var recipe = tutorial.desired_action()
 	var unload_first = phase==tutorial.Step.UNLOAD or tutorial.trade_lesson.needs_unload(self,recipe)
-	var ready = recipe!="" and not unload_first and forge.blocked(recipe).is_empty()
+	var ready = recipe in forge.RECIPES and not unload_first and forge.blocked(recipe).is_empty()
 	var show_bench = not early or phase in [tutorial.Step.BENCH,tutorial.Step.SEWING]
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
@@ -1201,14 +1201,13 @@ func workbench():
 		if entry[1]==computer:
 			tutorial.guide("research",tab)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if early:
-			# Preserve the two equal columns even while the laptop is locked.
-			if entry[1]==computer or not show_bench:
-				tab.disabled = true
-				tab.modulate.a = 0
-				tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				tab.focus_mode = Control.FOCUS_NONE
-		if entry[1]==craft_menu and (phase==tutorial.Step.BENCH or ready and recipe in forge.built):
+		# Keep both column widths while an action is locked.
+		if not show_bench or (entry[1]==computer and (early or not tutorial.laptop_visible())):
+			tab.disabled = true
+			tab.modulate.a = 0
+			tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tab.focus_mode = Control.FOCUS_NONE
+		if entry[1]==craft_menu and (phase==tutorial.Step.BENCH or tutorial.action in ["pick","axe","wood_cart"] or ready and recipe in forge.built):
 			tab.set_meta("right_arrow",true)
 			tutorial.highlight(tab)
 	actions.visible = show_bench
@@ -1241,7 +1240,7 @@ func workbench():
 	if burden()>0:
 		note("Дерево %s    Камень %s    Волокна %s" % [hud.number(inv.carried.get(&"wood",0)),hud.number(inv.carried.get(&"stone",0)),hud.number(inv.carried.get(&"fiber",0))])
 	var unload_all = button("Разгрузить всё",unload,burden()==0 and not (kit.near_cart() and kit.mass()>0))
-	if not unload_all.disabled and (early or unload_first):
+	if not unload_all.disabled and (early or unload_first or tutorial.action=="unload"):
 		tutorial.highlight(unload_all)
 	if early:
 		return
@@ -1603,9 +1602,13 @@ func manual():
 			if key in inv.COMPONENTS:
 				component_button(key,near.available(key),transfer.bind(near,key,true))
 			else:
-				button("Взять   •   %s   ×%d   •   %d кг/шт." % [P.ITEMS[key],near.available(key),weight(key)],transfer.bind(near,key,true),burden()+weight(key)>carry_limit())
+				var move = button("Взять   •   %s   ×%d   •   %d кг/шт." % [P.ITEMS[key],near.available(key),weight(key)],transfer.bind(near,key,true),burden()+weight(key)>carry_limit())
+				if near==tutorial.destination and key==tutorial.power_lesson.item:
+					tutorial.guide("take",move)
 		if pack.get(key,0)>0:
-			button("Отдать   •   %s   ×%d" % [P.ITEMS[key],pack[key]],transfer.bind(near,key,false),not near or not near.processor.room(key))
+			var move = button("Отдать   •   %s   ×%d" % [P.ITEMS[key],pack[key]],transfer.bind(near,key,false),not near or not near.processor.room(key))
+			if near==tutorial.destination and key==tutorial.power_lesson.item:
+				tutorial.guide("give",move)
 	if not supplies.is_empty() and not dock:
 		note("Тестовые запасы   •   передать в ближайшее здание")
 		for key in P.ITEMS:
@@ -1628,6 +1631,8 @@ func transfer(site,key,taking):
 		collect_components(site,key)
 	elif taking and site.available(key)>0 and burden()+weight(key)<=carry_limit():
 		site.processor.stock[key]-=1
+		if site.type_id in [Factory.Kind.ORE_KILN,Factory.Kind.CU_ORE_KILN] and key==site.processor.output and tutorial.action=="take" and tutorial.destination==site:
+			tutorial.power_lesson.collected = true
 		pack[key]=pack.get(key,0)+1
 	elif not taking and pack.get(key,0)>0 and site.processor.room(key):
 		site.processor.stock[key]+=1

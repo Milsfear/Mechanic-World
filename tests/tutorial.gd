@@ -50,7 +50,7 @@ func run():
 			cam.global_basis=Basis(Vector3.UP,deg_to_rad(yaw))*Basis(Vector3.RIGHT,deg_to_rad(pitch))
 			origin=cam.global_position-cam.global_basis.z*8+cam.global_basis.x*1.1
 			var at=origin+Vector3(125,0,-66)
-			var screen=q.ground_direction(cam,origin,at)
+			var screen=cam.unproject_position(q.trail_point(origin,at,1.0))-cam.unproject_position(origin)
 			var sample=cam.unproject_position(origin+origin.direction_to(at))-cam.unproject_position(origin)
 			check(screen.normalized().dot(sample.normalized())>0.999,"Heading under camera rotation")
 	cam.global_basis=old_basis

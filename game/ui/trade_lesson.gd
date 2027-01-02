@@ -25,7 +25,17 @@ func hint(t) -> String:
 
 func next_recipe(t) -> String:
 	if smelted or t.forge.amount(&"ingot")>0:
-		return ""
+		if not sold:
+			return ""
+		if not t.kit.cart.visible:
+			return "wood_cart"
+		for tool in ["pick","axe"]:
+			if t.player.tool_levels[tool]<2:
+				if t.forge.amount(&"ingot")>=1:
+					return tool
+				break
+		if t.player.tool_levels.pick>=2 and t.player.tool_levels.axe>=2:
+			return ""
 	if not t.forge.built.kiln:
 		return "kiln"
 	if not t.forge.built.furnace:
@@ -36,17 +46,21 @@ func next_recipe(t) -> String:
 
 
 func needs_unload(t,id:String) -> bool:
-	if id.is_empty() or t.forge.jobs.has(t.forge.RECIPES[id].slot):
+	if id.is_empty() or (id in t.forge.RECIPES and t.forge.jobs.has(t.forge.RECIPES[id].slot)):
 		return false
 	return t.burden()>0 or (t.kit.near_cart() and t.kit.mass()>0)
 
 
 func craft(t, id: String) -> String:
 	var forge = t.forge
-	var recipe = forge.RECIPES[id]
+	var equipment = id=="wood_cart" or id in forge.TOOL_PRICES
+	if id=="wood_cart" and (t.kit.making>0 or forge.cart_pending()):
+		return "Сборка тачки • %d с\n[Q] Взять или оставить тачку" % ceili(maxf(t.kit.making,forge.jobs.get("bench",{}).get("left",0)))
+	var recipe = forge.RECIPES.get(id,{"slot":"","cost":forge.TOOL_PRICES.get(id,t.kit.COST)})
 	if forge.jobs.has(recipe.slot):
 		return forge.progress(forge.jobs[recipe.slot])
-	var title = "Создать уголь" if id=="coal" else forge.label(id)
+	var names = {"wood_cart":"Деревянная тачка","pick":"Кирка II","axe":"Топор II","coal":"Создать уголь"}
+	var title = names[id] if names.has(id) else forge.label(id)
 	for key in recipe.cost:
 		var amount = forge.amount(key)
 		if amount >= recipe.cost[key]:
@@ -59,6 +73,9 @@ func craft(t, id: String) -> String:
 		return "%s\n%s   %d/%d\nПодойдите и нажмите [E]." % [title, t.trade.title(key), amount, recipe.cost[key]]
 	if needs_unload(t,id):
 		return "%s\nВернитесь домой [E]\nНажмите «Разгрузить всё»." % title
+	if equipment:
+		action = id
+		return "Дом [E] → Верстак\n%s\n[Q] Взять или оставить тачку" % title
 	var reason = forge.blocked(id)
 	if reason != "":
 		return title + "\n" + reason

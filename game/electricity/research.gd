@@ -65,7 +65,7 @@ func branch(i):
 		else:
 			label += "   •   %d $   •   %s" % [PRICES[i][j],"%d с" % ((210-t.home_rank*30)/(2 if t.by_home() else 1))]
 		var choice = t.button(label,start.bind(i,j),active>=0 or j!=ranks[i] or t.inv.counts.credits<PRICES[i][j])
-		if i==2 and j==0:
+		if i==2 and j==ranks[i]:
 			t.tutorial.guide("research",choice)
 		Art.attach(choice,BRANCHES[i][j][0],60 if NAMES[i].size()>5 else 64)
 	t.return_button(industry_menu.bind(parent_menu))

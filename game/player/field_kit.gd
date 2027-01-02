@@ -82,7 +82,8 @@ func set_metal(value: bool):
 
 func workbench():
 	if not cart.visible and not t.forge.cart_pending() and making<=0:
-		t.forge.craft_card("cart","Деревянная тачка   •   20 с",COST,craft,not t.inv.can_pay(COST))
+		var card = t.forge.craft_card("cart","Деревянная тачка   •   20 с",COST,craft,not t.inv.can_pay(COST))
+		t.tutorial.guide("wood_cart",card)
 	elif making>0:
 		t.note("Тачка   •   %d с" % ceili(making))
 		t.column.get_child(-1).set_meta("craft_timer","cart")

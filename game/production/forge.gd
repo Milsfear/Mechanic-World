@@ -158,6 +158,8 @@ func craft_card(icon,caption,cost,action,locked):
 	row.custom_minimum_size.y = 54
 	row.add_theme_font_size_override("font_size",16)
 	t.MenuArt.attach(row,icon,40)
+	if icon in ["pick","axe"]:
+		t.tutorial.guide(icon,row)
 	return row
 
 
