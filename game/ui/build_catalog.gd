@@ -99,7 +99,7 @@ func setup(owner_hud, inventory, network):
 	for k in ORDER:
 		if k==K.DYNAMO:
 			art[k] = null
-		elif k in [K.SAND,K.GLASS,K.RUBBER,K.WHEEL,K.COAL_POWER,K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN]:
+		elif k in [K.SAND,K.GLASS,K.RUBBER,K.COAL_POWER,K.CHARCOAL,K.ORE_KILN,K.CU_ORE_KILN]:
 			art[k] = preload("res://game/ui/menu_art.gd").art(k)
 		else:
 			art[k] = load("res://assets/building_icons/"+K.keys()[k].to_lower()+".png")
